@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unasked-for objects</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lab bench notebook, dry and curious
+   IDEA: a printer's build plate holding a batch of test prints
+   PICTURE: the live breeder grids of rendered busts and layer-line vases
+   COLOUR and TYPE: white plate, near-black ink, signal-orange PLA, blue for overhang warnings; Plex Condensed + Inter
+   LAYOUT: title, face breeder, vase breeder, how it works, roadmap, log */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#16181b,#eceae6);--mute:light-dark(#5d6168,#a3a6ab);--line:light-dark(#e3e3e1,#2a2c2f);--plate:light-dark(#f4f3f0,#1b1d20);--pla:#ff5a1f;--warn:light-dark(#2f55d4,#7c9bff);--ok:light-dark(#1d7a4f,#5fd39a);--bad:light-dark(#b42318,#ff8b80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IBM Plex Sans Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--plate);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--pla);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-bottom:12px}
+.top h1{font-size:clamp(34px,6vw,52px)}
+.top p{color:var(--mute);max-width:62ch;margin:12px 0 0}
+.jump{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:15px}
+.jump a{color:var(--ink);text-decoration-color:var(--pla);text-underline-offset:4px}
+</style>
+<header class="band top"><div class="wrap">
+<h1>Unasked-for objects</h1>
+<p>Generators that invent single-nozzle prints nobody requested. They make designs at random, bin anything your printer can't make without supports, and keep the strangest survivor of each kind.</p>
+<nav class="jump scroll"><a href="#faces">Odd heads</a><a href="#vases">Twisted vases</a><a href="#how">How it works</a><a href="#roadmap">Roadmap</a></nav>
+</div></header>
+
+<style>
+.lab{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
+.lab h2{font-size:clamp(26px,4vw,36px);margin-bottom:6px}
+.sub{color:var(--mute);margin:0 0 14px;max-width:60ch}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.ctrl .primary{background:var(--pla);border-color:var(--pla);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.stat{background:var(--plate);border-radius:8px;padding:8px 12px}
+.stat small{display:block;color:var(--mute);font-size:13px}
+.stat b{font:700 24px "IBM Plex Sans Condensed",sans-serif}
+.plate{background:var(--plate);border-radius:14px;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px}
+.ax{font-size:13px;color:var(--mute)}
+.axy{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center}
+.axx{grid-column:2;text-align:center}
+.cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cells canvas{width:100%;aspect-ratio:1/1.1;background:var(--bg);border:1px solid var(--line);border-radius:8px;cursor:pointer;display:block}
+.cells canvas.sel{border-color:var(--pla);border-width:2px}
+.slider{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);flex:1 1 220px}
+.slider input{flex:1;accent-color:var(--pla)}
+.slider output{font-weight:500;color:var(--ink);white-space:nowrap}
+.detail{border:1px solid var(--line);border-radius:14px;padding:16px}
+.detail .fig{position:relative;height:320px;margin-bottom:12px;touch-action:none}
+.detail canvas{position:absolute;inset:0;width:100%;height:100%}
+.detail h3{font-size:22px;margin-bottom:8px}
+.spec{width:100%;border-collapse:collapse;font-size:15px}
+.spec td{padding:6px 0;border-bottom:1px solid var(--line)}
+.spec td:last-child{text-align:right;white-space:nowrap;font-weight:500}
+.hint{color:var(--mute);font-size:14px;margin:10px 0 0}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.copyrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--plate);color:var(--ink);padding:8px}
+@media(max-width:760px){.lab{grid-template-columns:minmax(0,1fr)}.detail .fig{height:280px}}
+</style>
+<section class="band" id="faces"><div class="wrap lab">
+<div>
+<h2>Odd heads</h2>
+<p class="sub">Fictional busts with one to four eyes, horns, snouts and ears in any arrangement. Each one is grown from 31 random numbers and stands on its own neck.</p>
+<div class="ctrl">
+<button class="primary" id="fGo">Breed 150</button>
+<button id="fEvo">Evolve 150</button>
+<button id="fReset">Reset</button>
+<label class="slider">Overhang limit <input type="range" id="fLim" min="35" max="60" step="1" value="45"><output id="fLimOut">45°</output></label>
+</div>
+<div class="stats">
+<div class="stat"><small>Invented</small><b id="fTried">0</b></div>
+<div class="stat"><small>Unprintable</small><b id="fRej" style="color:var(--bad)">0</b></div>
+<div class="stat"><small>Kept</small><b id="fKept" style="color:var(--ok)">0</b></div>
+</div>
+<div class="plate">
+<div class="ax axy">more sticking out →</div>
+<div class="cells" id="fGrid"></div>
+<div class="ax axx">more eyes →</div>
+</div>
+</div>
+<aside class="detail" aria-live="polite">
+<div class="fig" id="fFig"><canvas id="fBig" aria-label="Rotating render of the selected head. Drag to turn it."></canvas></div>
+<h3 id="fTitle">Nothing selected</h3>
+<table class="spec" id="fSpec"></table>
+<div class="key"><span><i style="background:var(--pla)"></i>Prints cleanly</span><span><i style="background:var(--warn)"></i>Overhang past the limit</span></div>
+<div class="copyrow"><button id="fCopy">Copy genome</button></div>
+<textarea id="fOut" rows="3" readonly hidden aria-label="Genome text"></textarea>
+<p class="hint" id="fHint">Tap Breed a few times, then tap any filled square. Drag the big render to turn it. A copied genome can be pasted back to Claude to become a real STL.</p>
+</aside>
+</div></section>
+
+<section class="band" id="vases" style="background:var(--plate)"><div class="wrap lab">
+<div>
+<h2>Twisted vases</h2>
+<p class="sub">The first breeder: single-wall vases with random lobes, twist and bulges.</p>
+<div class="ctrl">
+<button class="primary" id="go">Generate 500</button>
+<button id="evo">Evolve 500</button>
+<button id="reset">Reset</button>
+<label class="slider">Overhang limit <input type="range" id="lim" min="30" max="60" step="1" value="45"><output id="limOut">45°</output></label>
+</div>
+<div class="stats">
+<div class="stat" style="background:var(--bg)"><small>Invented</small><b id="sTried">0</b></div>
+<div class="stat" style="background:var(--bg)"><small>Unprintable</small><b id="sRej" style="color:var(--bad)">0</b></div>
+<div class="stat" style="background:var(--bg)"><small>Kept</small><b id="sKept" style="color:var(--ok)">0</b></div>
+</div>
+<div class="plate" style="background:var(--bg)">
+<div class="ax axy">more twist →</div>
+<div class="cells" id="grid"></div>
+<div class="ax axx">more lobes →</div>
+</div>
+</div>
+<aside class="detail" aria-live="polite" style="background:var(--bg)">
+<div class="fig"><canvas id="big"></canvas></div>
+<h3 id="dTitle">Nothing selected</h3>
+<table class="spec" id="spec"></table>
+<p class="hint" id="dHint">Tap Generate a few times, then tap any filled square.</p>
+</aside>
+</div></section>
+
+<style>
+.how h2,.road h2,.log h2{font-size:clamp(28px,4vw,40px);margin-bottom:20px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.steps div{border-top:3px solid var(--pla);padding-top:12px}
+.steps h3{font-size:20px;margin-bottom:6px}
+.steps p{margin:0;color:var(--mute)}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band how" id="how"><div class="wrap">
+<h2>Variety beats the single best answer</h2>
+<div class="steps">
+<div><h3>Invent blindly</h3><p>Each design is a list of random numbers called a genome. For heads, that's things like eye count, horn length and snout droop, all blended into one smooth solid. Nobody draws anything.</p></div>
+<div><h3>Bin the impossible</h3><p>The generator samples points across the surface and measures how far each faces downwards. If more than 1.5% of the surface leans past the overhang limit, the print would need supports, so the design is binned.</p></div>
+<div><h3>Keep the oddest of each kind</h3><p>Survivors are sorted into a grid by kind. Each square keeps only its weirdest printable design. Evolve breeds mutants from the keepers. This method is called MAP-Elites, a quality-diversity search.</p></div>
+</div>
+</div></section>
+
+<style>
+.rows{display:grid;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:110px minmax(0,1fr) 120px;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.row b{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:20px}
+.row p{margin:0;color:var(--mute)}
+.tag{font-size:13px;justify-self:end;padding:2px 10px;border-radius:999px;background:var(--plate);white-space:nowrap}
+.tag.done{background:var(--pla);color:#fff}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) auto}.row p{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band road" id="roadmap" style="background:var(--plate)"><div class="wrap">
+<h2>Where this thread goes next</h2>
+<div class="rows">
+<div class="row"><b>v0</b><p>Twisted vase search in the browser, with an overhang check and a 4 × 4 archive.</p><span class="tag done">Built</span></div>
+<div class="row"><b>v0.2</b><p>Odd heads: signed-distance busts rendered in 3D, with an overhang map and a genome you can copy.</p><span class="tag done">Built</span></div>
+<div class="row"><b>v1</b><p>Genome to STL. Paste a genome to Claude and get a watertight mesh to slice in OrcaSlicer for the K2 Pro.</p><span class="tag">Next</span></div>
+<div class="row"><b>v2</b><p>Whole creatures: stick skeletons with limbs, plus orientation search so each design finds its best way to sit on the plate.</p><span class="tag">Proposed</span></div>
+<div class="row"><b>v3</b><p>Strand route: generate toolpaths directly, with free-air bridges, woven lattices and springy coils that no slicer would produce.</p><span class="tag">Proposed</span></div>
+<div class="row"><b>v4</b><p>Closing the loop: print a batch, grade it on the bench, and feed the results back so the generator learns what reality accepts.</p><span class="tag">Proposed</span></div>
+</div>
+</div></section>
+
+<style>
+.log ul{margin:0;padding-left:20px;color:var(--mute)}
+.log li{margin-bottom:6px}
+.log time{color:var(--ink);font-weight:500;white-space:nowrap}
+</style>
+<section class="band log"><div class="wrap">
+<h2>Log</h2>
+<ul>
+<li><time>10 Dec 2026</time> · v0.2 odd heads added. The 1.5% overhang allowance is a rough rule of thumb, not yet tested against real prints.</li>
+<li><time>10 Dec 2026</time> · v0 vases built. The overhang check is geometric only: it doesn't model cooling, bridging or the effects of the nozzle.</li>
+</ul>
+</div></section>
+
+<script src="src/sdf-heads.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

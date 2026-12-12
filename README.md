@@ -1,0 +1,48 @@
+# Unasked-for objects
+
+Generators that invent single-nozzle FDM prints nobody asked for. They make designs at random, bin anything the printer can't make without supports, and keep the strangest survivor of each kind.
+
+A Bureau of Empirical Praxis exploration.
+
+## What's here
+
+| Breeder | Genome | Printability check |
+|---|---|---|
+| Odd heads | 31 numbers: head shape, 1–4 eyes, horns, snout, ears, mouth, brow, jaw, blend, asymmetry | Surface sampled; at most 1.5% may lean past the overhang limit |
+| Twisted vases | 7 numbers: lobes, lobe depth, twist, bulge, radius, height | Worst layer-to-layer wall angle must stay within the limit |
+
+Both use **MAP-Elites**, a quality-diversity search. Survivors are sorted into a 4 × 4 grid by kind, and each cell keeps only its weirdest printable design. *Evolve* breeds mutants from the keepers.
+
+## Layout
+
+```
+index.html          page and styles
+src/sdf-heads.js    head genome, signed-distance build, overhang sampling (browser and node)
+src/app.js          UI, WebGL raymarch renderer, vase breeder
+tools/stats.js      node: breed a batch and report the pass rate
+```
+
+No build step and no dependencies. Open `index.html`, or serve the folder with `python3 -m http.server`.
+
+```
+node tools/stats.js 300 45 0.015   # count, overhang limit in degrees, tolerance
+```
+
+## Deploy
+
+Every push to `main` runs `tools/stats.js` as a smoke test, then deploys to GitHub Pages through `.github/workflows/pages.yml`.
+
+## Roadmap
+
+- **v1:** genome to STL (marching cubes over the same SDF), ready for OrcaSlicer and the K2 Pro
+- **v2:** whole creatures from stick skeletons, plus orientation search
+- **v3:** strand route, with toolpaths written directly as G-code
+- **v4:** print, grade on the bench, feed results back
+
+## Licence
+
+GPL-3.0. See `LICENSE`.
+
+## Caveats
+
+The overhang rules are geometric only. They don't model cooling, bridging or the effects of the nozzle, and the 1.5% allowance hasn't been tested against real prints yet.
