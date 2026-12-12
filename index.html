@@ -70,17 +70,20 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 .key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
 .key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
 .copyrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.namefield{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;color:var(--mute)}
+.namefield input{flex:1;font:500 16px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--plate);color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
 textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--plate);color:var(--ink);padding:8px}
 @media(max-width:760px){.lab{grid-template-columns:minmax(0,1fr)}.detail .fig{height:280px}}
 </style>
 <section class="band" id="faces"><div class="wrap lab">
 <div>
 <h2>Odd heads</h2>
-<p class="sub">Fictional busts with one to four eyes, horns, snouts and ears in any arrangement. Each one is grown from 31 random numbers and stands on its own neck.</p>
+<p class="sub">Fictional busts with eyeballs, lips, cheeks, snouts, ears and, if the dial allows, extra eyes and horns. Each is grown from 33 random numbers and stands on its own neck. The weirdness dial sets how far from an ordinary face the keepers may stray.</p>
 <div class="ctrl">
 <button class="primary" id="fGo">Breed 150</button>
 <button id="fEvo">Evolve 150</button>
 <button id="fReset">Reset</button>
+<label class="slider">Weirdness <input type="range" id="fDial" min="0" max="100" step="1" value="30"><output id="fDialOut">Odd</output></label>
 <label class="slider">Overhang limit <input type="range" id="fLim" min="35" max="60" step="1" value="45"><output id="fLimOut">45°</output></label>
 </div>
 <div class="stats">
@@ -91,7 +94,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <div class="plate">
 <div class="ax axy">more sticking out →</div>
 <div class="cells" id="fGrid"></div>
-<div class="ax axx">more eyes →</div>
+<div class="ax axx" id="fAxX">wider heads →</div>
 </div>
 </div>
 <aside class="detail" aria-live="polite">
@@ -99,9 +102,10 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <h3 id="fTitle">Nothing selected</h3>
 <table class="spec" id="fSpec"></table>
 <div class="key"><span><i style="background:var(--pla)"></i>Prints cleanly</span><span><i style="background:var(--warn)"></i>Overhang past the limit</span></div>
+<label class="namefield">Name plate <input id="fName" maxlength="10" placeholder="ODD BOB" autocomplete="off" spellcheck="false"></label>
 <div class="copyrow"><button id="fStl" class="primary" style="background:var(--pla);border-color:var(--pla);color:#fff">Download STL</button><button id="fCopy">Copy genome</button></div>
 <textarea id="fOut" rows="3" readonly hidden aria-label="Genome text"></textarea>
-<p class="hint" id="fHint">Tap Breed a few times, then tap any filled square. Drag the big render to turn it. Download STL gives a watertight mesh, flat on the bed and ready for the slicer.</p>
+<p class="hint" id="fHint">Tap Breed a few times, then tap any filled square. Drag the big render to turn it. Download STL gives a watertight mesh, flat on the bed and ready for the slicer. Type a name to engrave it on the base.</p>
 </aside>
 </div></section>
 
@@ -147,7 +151,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <div class="steps">
 <div><h3>Invent blindly</h3><p>Each design is a list of random numbers called a genome. For heads, that's things like eye count, horn length and snout droop, all blended into one smooth solid. Nobody draws anything.</p></div>
 <div><h3>Bin the impossible</h3><p>The generator samples points across the surface and measures how far each faces downwards. If more than 1.5% of the surface leans past the overhang limit, the print would need supports, so the design is binned.</p></div>
-<div><h3>Keep the oddest of each kind</h3><p>Survivors are sorted into a grid by kind. Each square keeps only its weirdest printable design. Evolve breeds mutants from the keepers. This method is called MAP-Elites, a quality-diversity search.</p></div>
+<div><h3>Keep the oddest of each kind</h3><p>Survivors are sorted into a grid by kind. Each square keeps the printable design closest to the weirdness you dialled in. Evolve breeds mutants from the keepers. This method is called MAP-Elites, a quality-diversity search.</p></div>
 </div>
 </div></section>
 
@@ -166,6 +170,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <div class="row"><b>v0</b><p>Twisted vase search in the browser, with an overhang check and a 4 × 4 archive.</p><span class="tag done">Built</span></div>
 <div class="row"><b>v0.2</b><p>Odd heads: signed-distance busts rendered in 3D, with an overhang map and a genome you can copy.</p><span class="tag done">Built</span></div>
 <div class="row"><b>v1</b><p>Genome to STL: surface-nets meshing of the same signed-distance field, checked watertight and flat on the bed, ready for OrcaSlicer.</p><span class="tag done">Built</span></div>
+<div class="row"><b>v1.1</b><p>Weirdness dial, anatomy pass (eyeballs, pupils, lips, nostrils, cheeks) and engraved name plates.</p><span class="tag done">Built</span></div>
 <div class="row"><b>v2</b><p>Whole creatures: stick skeletons with limbs, plus orientation search so each design finds its best way to sit on the plate.</p><span class="tag">Proposed</span></div>
 <div class="row"><b>v3</b><p>Strand route: generate toolpaths directly, with free-air bridges, woven lattices and springy coils that no slicer would produce.</p><span class="tag">Proposed</span></div>
 <div class="row"><b>v4</b><p>Closing the loop: print a batch, grade it on the bench, and feed the results back so the generator learns what reality accepts.</p><span class="tag">Proposed</span></div>
@@ -180,6 +185,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <section class="band log"><div class="wrap">
 <h2>Log</h2>
 <ul>
+<li><time>12 Dec 2026</time> · Anatomy pass and weirdness dial. Eyeballs with pupils sit in their sockets, and lips, nostrils and cheeks are added. Keepers now aim for a target weirdness instead of the maximum. Name plates: up to 10 characters engraved 0.7 mm deep into a taller base. The renderer now reads its data from a texture, so phones with small uniform limits can draw it.</li>
 <li><time>12 Dec 2026</time> · v1 STL export. Heads are now clipped flat at the bed; the mesher re-grids if it finds pinch edges. 16 of 16 test heads came out watertight.</li>
 <li><time>10 Dec 2026</time> · v0.2 odd heads added. The 1.5% overhang allowance is a rough rule of thumb, not yet tested against real prints.</li>
 <li><time>10 Dec 2026</time> · v0 vases built. The overhang check is geometric only: it doesn't model cooling, bridging or the effects of the nozzle.</li>
