@@ -99,9 +99,9 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <h3 id="fTitle">Nothing selected</h3>
 <table class="spec" id="fSpec"></table>
 <div class="key"><span><i style="background:var(--pla)"></i>Prints cleanly</span><span><i style="background:var(--warn)"></i>Overhang past the limit</span></div>
-<div class="copyrow"><button id="fCopy">Copy genome</button></div>
+<div class="copyrow"><button id="fStl" class="primary" style="background:var(--pla);border-color:var(--pla);color:#fff">Download STL</button><button id="fCopy">Copy genome</button></div>
 <textarea id="fOut" rows="3" readonly hidden aria-label="Genome text"></textarea>
-<p class="hint" id="fHint">Tap Breed a few times, then tap any filled square. Drag the big render to turn it. A copied genome can be pasted back to Claude to become a real STL.</p>
+<p class="hint" id="fHint">Tap Breed a few times, then tap any filled square. Drag the big render to turn it. Download STL gives a watertight mesh, flat on the bed and ready for the slicer.</p>
 </aside>
 </div></section>
 
@@ -165,7 +165,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <div class="rows">
 <div class="row"><b>v0</b><p>Twisted vase search in the browser, with an overhang check and a 4 × 4 archive.</p><span class="tag done">Built</span></div>
 <div class="row"><b>v0.2</b><p>Odd heads: signed-distance busts rendered in 3D, with an overhang map and a genome you can copy.</p><span class="tag done">Built</span></div>
-<div class="row"><b>v1</b><p>Genome to STL. Paste a genome to Claude and get a watertight mesh to slice in OrcaSlicer for the K2 Pro.</p><span class="tag">Next</span></div>
+<div class="row"><b>v1</b><p>Genome to STL: surface-nets meshing of the same signed-distance field, checked watertight and flat on the bed, ready for OrcaSlicer.</p><span class="tag done">Built</span></div>
 <div class="row"><b>v2</b><p>Whole creatures: stick skeletons with limbs, plus orientation search so each design finds its best way to sit on the plate.</p><span class="tag">Proposed</span></div>
 <div class="row"><b>v3</b><p>Strand route: generate toolpaths directly, with free-air bridges, woven lattices and springy coils that no slicer would produce.</p><span class="tag">Proposed</span></div>
 <div class="row"><b>v4</b><p>Closing the loop: print a batch, grade it on the bench, and feed the results back so the generator learns what reality accepts.</p><span class="tag">Proposed</span></div>
@@ -180,12 +180,14 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <section class="band log"><div class="wrap">
 <h2>Log</h2>
 <ul>
+<li><time>12 Dec 2026</time> · v1 STL export. Heads are now clipped flat at the bed; the mesher re-grids if it finds pinch edges. 16 of 16 test heads came out watertight.</li>
 <li><time>10 Dec 2026</time> · v0.2 odd heads added. The 1.5% overhang allowance is a rough rule of thumb, not yet tested against real prints.</li>
 <li><time>10 Dec 2026</time> · v0 vases built. The overhang check is geometric only: it doesn't model cooling, bridging or the effects of the nozzle.</li>
 </ul>
 </div></section>
 
 <script src="src/sdf-heads.js"></script>
+<script src="src/mesh.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

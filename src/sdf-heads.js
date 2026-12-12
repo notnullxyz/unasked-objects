@@ -39,7 +39,7 @@ if(Math.sign(zz)*a2*z2>k)s=Math.sqrt(x2+z2)*il2-r2;else if(Math.sign(yy)*a2*y2<k
 else{const dx=Math.hypot(x-P[o+4],y-P[o+5])-P[o+2],h2=P[o+3]/2,dz=Math.abs(z-P[o+6]-h2)-h2;s=Math.min(Math.max(dx,dz),0)+Math.hypot(Math.max(dx,0),Math.max(dz,0))}
 if(op===0){const h=clampF(.5+.5*(s-r)/K,0,1);r=s*(1-h)+r*h-K*h*(1-h)}
 else if(op===1){const k=K*.6,h=clampF(.5-.5*(r+s)/k,0,1);r=r*(1-h)-s*h+k*h*(1-h)}
-else r=Math.min(r,s)}return r}
+else r=Math.min(r,s)}return Math.max(r,-z)}
 function sdNormal(x,y,z,d){const e=.05;const a=sdMap(x+e,y-e,z-e,d),b=sdMap(x-e,y-e,z+e,d),c=sdMap(x-e,y+e,z-e,d),f=sdMap(x+e,y+e,z+e,d);const nx=a-b-c+f,ny=-a-b+c+f,nz=-a+b-c+f,l=Math.hypot(nx,ny,nz)||1;return[nx/l,ny/l,nz/l]}
 function sampleOverhang(d){const out=[];const zb=d.baseH+.6;
 for(let i=0;i<420;i++){let x=rndF(-d.xr,d.xr),y=rndF(-d.yr,d.yr),z=rndF(zb,d.zTop);

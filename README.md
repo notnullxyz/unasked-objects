@@ -18,14 +18,17 @@ Both use **MAP-Elites**, a quality-diversity search. Survivors are sorted into a
 ```
 index.html          page and styles
 src/sdf-heads.js    head genome, signed-distance build, overhang sampling (browser and node)
+src/mesh.js         SDF to watertight mesh (surface nets) and binary STL (browser and node)
 src/app.js          UI, WebGL raymarch renderer, vase breeder
 tools/stats.js      node: breed a batch and report the pass rate
+tools/genome-to-stl.js  node: copied genome (or --random) to binary STL
 ```
 
 No build step and no dependencies. Open `index.html`, or serve the folder with `python3 -m http.server`.
 
 ```
 node tools/stats.js 300 45 0.015   # count, overhang limit in degrees, tolerance
+node tools/genome-to-stl.js --random head.stl 0.5   # or paste a 'UAO-HEAD-1 {...}' genome
 ```
 
 ## Deploy
@@ -34,7 +37,7 @@ Every push to `main` runs `tools/stats.js` as a smoke test, then deploys to GitH
 
 ## Roadmap
 
-- **v1:** genome to STL (marching cubes over the same SDF), ready for OrcaSlicer and the K2 Pro
+- **v1 (done):** genome to STL. Surface nets over the same SDF, re-gridded until watertight, clipped flat at z = 0
 - **v2:** whole creatures from stick skeletons, plus orientation search
 - **v3:** strand route, with toolpaths written directly as G-code
 - **v4:** print, grade on the bench, feed results back

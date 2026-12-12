@@ -16,7 +16,7 @@ float map(vec3 p){float d=1e5;for(int i=0;i<24;i++){if(i>=NP)break;vec4 a=P[i*3]
 if(a.x<0.5)s=sdE(p-b.xyz,c.xyz);else if(a.x<1.5)s=sdRC(p,b.xyz,c.xyz,a.z,a.w);else s=sdC(p,b.xyz,a.z,a.w);
 if(a.y<0.5){float h=clamp(0.5+0.5*(s-d)/K,0.0,1.0);d=mix(s,d,h)-K*h*(1.0-h);}
 else if(a.y<1.5){float k=K*0.6;float h=clamp(0.5-0.5*(d+s)/k,0.0,1.0);d=mix(d,-s,h)+k*h*(1.0-h);}
-else d=min(d,s);}return d;}
+else d=min(d,s);}return max(d,-p.z);}
 vec3 nrm(vec3 p){vec2 e=vec2(0.05,-0.05);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
 void main(){vec2 uv=(gl_FragCoord.xy-0.5*R)/R.y;vec3 ro=vec3(sin(A)*D,cos(A)*D,TZ+D*0.18);vec3 f=normalize(vec3(0.0,0.0,TZ)-ro);vec3 r=normalize(cross(f,vec3(0.0,0.0,1.0)));vec3 u=cross(r,f);vec3 rd=normalize(f*1.8+uv.x*r+uv.y*u);
 vec3 oc=ro-vec3(0.0,0.0,TZ);float bb=dot(oc,rd);float cc=dot(oc,oc)-BR*BR;float hh=bb*bb-cc;if(hh<0.0){gl_FragColor=vec4(0.0);return;}hh=sqrt(hh);float t=max(-bb-hh,0.0);float t1=-bb+hh;bool hit=false;
@@ -63,6 +63,10 @@ const fLimEl=document.getElementById('fLim'),fLimOut=document.getElementById('fL
 fLimEl.addEventListener('input',()=>{fLim=+fLimEl.value;fLimOut.textContent=fLim+'°';fArch=fArch.map(e=>{if(!e)return e;e.of=overFrac(e.s,fLim);return e.of<=TOL?e:undefined});fRenderAll();if(fSel>=0)fDetail()});
 document.getElementById('fCopy').addEventListener('click',()=>{const e=fArch[fSel],out=document.getElementById('fOut');if(!e){document.getElementById('fHint').textContent='Select a head first.';return}const o={};for(const [n] of GENES)o[n]=+e.g[n].toFixed(3);const txt='UAO-HEAD-1 '+JSON.stringify(o);out.value=txt;out.hidden=false;out.select();
 try{navigator.clipboard.writeText(txt).then(()=>{document.getElementById('fHint').textContent='Genome copied. Paste it to Claude to turn it into an STL.'},()=>{document.getElementById('fHint').textContent='Copy blocked here. Select the text below and copy it by hand.'})}catch(err){document.getElementById('fHint').textContent='Copy blocked here. Select the text below and copy it by hand.'}});
+document.getElementById('fStl').addEventListener('click',async()=>{const e=fArch[fSel],btn=document.getElementById('fStl'),hint=document.getElementById('fHint');if(!e){hint.textContent='Select a head first.';return}if(btn.dataset.busy)return;btn.dataset.busy='1';const label=btn.textContent;
+try{const m=dropToBed(await meshFaceClean(e.d,0.5,(f)=>{btn.textContent='Meshing '+Math.round(f*100)+'%'},()=>new Promise(r=>setTimeout(r,0))));const st=meshStats(m);const blob=new Blob([toBinarySTL(m,'head '+(fSel+1))],{type:'model/stl'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='odd-head-'+(fSel+1)+'-'+Date.now().toString(36)+'.stl';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+hint.textContent='STL ready: '+st.triangles.toLocaleString()+' triangles, '+st.size.map(v=>Math.round(v)).join(' × ')+' mm, '+(st.volume/1000).toFixed(1)+' cm³, '+(m.badEdges?m.badEdges+' pinch edges (the slicer should cope)':'watertight')+'.'}
+catch(err){hint.textContent='Meshing failed: '+err.message}finally{btn.textContent=label;delete btn.dataset.busy}});
 let spin=!reduce,dragX=null,last=0;const fig=document.getElementById('fFig');
 fig.addEventListener('pointerdown',e=>{dragX=e.clientX;spin=false;fig.setPointerCapture(e.pointerId)});
 fig.addEventListener('pointermove',e=>{if(dragX===null)return;ang+=(e.clientX-dragX)*0.012;dragX=e.clientX;if(fSel>=0&&fArch[fSel])fDrawBig()});
