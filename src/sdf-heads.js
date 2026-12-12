@@ -80,7 +80,8 @@ const FONT = {
 const cleanName = t => String(t || '').toUpperCase().replace(/[^A-Z0-9 .'-]/g, '').slice(0, 10);
 
 // Lay engraved text around the front of the base wall. Coordinates are (arc length, height) in mm.
-function makeText(name, R, baseH) {
+// scale: the print scale this model will be exported at; depth and stroke stay constant in real mm.
+function makeText(name, R, baseH, scale = 1) {
   const chars = [...cleanName(name)];
   const strokes = chars.reduce((n, c) => n + (FONT[c] ? FONT[c].split(' ').filter(Boolean).length : 0), 0);
   if (!strokes) return null;
@@ -95,7 +96,8 @@ function makeText(name, R, baseH) {
       segs.push(u0 + (i * adv + a) * unit, v0 + b * unit, u0 + (i * adv + e) * unit, v0 + f * unit);
     }
   });
-  return { segs: Float32Array.from(segs), n: segs.length / 4, R, depth: .7, sw: Math.max(.45, unit * .55), v0, v1: v0 + 6 * unit, unit };
+  const want = Math.max(.45 / scale, unit * .55), sw = Math.min(want, unit * .8);
+  return { segs: Float32Array.from(segs), n: segs.length / 4, R, depth: Math.min(.7 / scale, 2), sw, v0, v1: v0 + 6 * unit, unit, tooSmall: want > unit * .8, letterMm: 6 * unit * scale };
 }
 
 // Solid region of the engraving (negative inside), or a large value away from the base wall.
@@ -201,7 +203,7 @@ function buildFace(g, opts = {}) {
   put([0, 0, 0, baseR, 0, 0, 0, -baseH]); ext(0, 0, 0, baseR);
 
   const xr = Math.max(-lo[0], hi[0]), yr = Math.max(-lo[1], hi[1]), zTop = hi[2];
-  const text = name.trim() ? makeText(name, baseR, baseH) : null;
+  const text = name.trim() ? makeText(name, baseR, baseH, opts.scale || 1) : null;
   return { P, n, K: g.k, baseH, xr, yr, zTop, text, name };
 }
 
@@ -276,4 +278,12 @@ function overFrac(samples, limDeg) {
   return b / samples.length;
 }
 
-if (typeof module !== "undefined") module.exports = { GENES, NORMAL, MAX_PRIMS, MAX_SEGS, FONT, cleanName, makeText, textSolid, randomFace, mutateFace, buildFace, sdMap, sdNormal, sampleOverhang, overFrac, faceWeird, facePointy };
+// Build a head for printing at a target height (mm). Returns the model and the estimated scale.
+function headForPrint(g, name, height) {
+  const base = buildFace(g, { name });
+  if (!height) return { d: base, scale: 1 };
+  const scale = height / base.zTop;
+  return { d: cleanName(name).trim() ? buildFace(g, { name, scale }) : base, scale };
+}
+
+if (typeof module !== "undefined") module.exports = { headForPrint, GENES, NORMAL, MAX_PRIMS, MAX_SEGS, FONT, cleanName, makeText, textSolid, randomFace, mutateFace, buildFace, sdMap, sdNormal, sampleOverhang, overFrac, faceWeird, facePointy };

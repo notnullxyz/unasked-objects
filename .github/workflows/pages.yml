@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 20
       - run: node tools/stats.js 100
-      - run: node tools/genome-to-stl.js --random /tmp/smoke.stl 0.8
+      - run: node tools/genome-to-stl.js --random /tmp/smoke.stl --height=40 --name=CI --cell=0.8
 
   deploy:
     needs: test

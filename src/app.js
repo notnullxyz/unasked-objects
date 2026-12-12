@@ -47,9 +47,11 @@ const off=document.createElement('canvas');let thumb=null,bigR=null;
 try{thumb=renderer(off);bigR=renderer(document.getElementById('fBig'))}catch(e){thumb=null}
 const fGrid=document.getElementById('fGrid'),fCells=[];let fArch=[],fTried=0,fRej=0,fSel=-1,fLim=45,ang=0.5,busy=false;
 for(let i=0;i<16;i++){const c=document.createElement('canvas');c.tabIndex=0;c.setAttribute('aria-label','Head slot '+(i+1));c.addEventListener('click',()=>fPick(i));c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fPick(i)}});fGrid.appendChild(c);fCells.push(c)}
-let dialT=.3,plate='';const shapeAxis=()=>dialT<.4;
+let dialT=.3,plate='',printH=0;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};const shapeAxis=()=>dialT<.4;
 function fSlot(g){const r=g.hw/g.hh,col=shapeAxis()?(r<.75?0:r<.9?1:r<1.05?2:3):g.en-1,row=3-Math.min(3,Math.floor(facePointy(g)/18));return row*4+col}
-function shown(e){if(!plate.trim())return e.d;if(!e.dn||e.dn.name!==plate)e.dn=buildFace(e.g,{name:plate});return e.dn}
+function forPrint(e){const key=plate+'|'+printH;if(!e.fp||e.fpKey!==key){e.fp=plate.trim()||printH?headForPrint(e.g,plate,printH):{d:e.d,scale:1};e.fpKey=key}return e.fp}
+function shown(e){return forPrint(e).d}
 function fThumb(i){const c=fCells[i],w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr);if(!w||!h)return;c.width=w;c.height=h;const x=c.getContext('2d');x.clearRect(0,0,w,h);const e=fArch[i];if(!e||!thumb)return;thumb(e.d,0.5,w,h,fLim);x.drawImage(off,0,0)}
 function fStats(){document.getElementById('fTried').textContent=fTried.toLocaleString();document.getElementById('fRej').textContent=fRej.toLocaleString();document.getElementById('fKept').textContent=fArch.filter(Boolean).length}
 function fRenderAll(){fCells.forEach((c,i)=>{fThumb(i);c.classList.toggle('sel',i===fSel)});fStats()}
@@ -59,7 +61,7 @@ function fDetail(){const e=fArch[fSel],t=document.getElementById('fTitle'),sp=do
 if(!thumb){t.textContent='3D view unavailable';hint.textContent='This browser has WebGL switched off, so the heads cannot be drawn.';return}
 if(!e){t.textContent=fSel<0?'Nothing selected':'Empty slot';sp.innerHTML='';hint.textContent=fSel<0?'Tap Breed a few times, then tap any filled square.':'Nothing printable has landed here yet. Keep breeding or evolving.';return}
 const g=e.g;t.textContent='Head '+(fSel+1);const horns=g.hn>0&&g.hL>3?g.hn+' × '+Math.round(g.hL)+' mm':'None';const nose=g.nL>3?Math.round(g.nL)+' mm, '+(g.nz<-.3?'drooping':g.nz>.1?'upturned':'level'):'None';
-const rows=[['Eyes',g.en+(g.bu>.5?' bulging':' sunken')],['Horns',horns],['Snout',nose],['Ears',g.eS>2?Math.round(g.eS*1.4)+' mm':'None'],['Height',Math.round(shown(e).zTop)+' mm'],['Name plate',plate.trim()?plate.trim():'None'],['Overhang share',(e.of*100).toFixed(1)+'% (max 1.5%)'],['Supports','None needed']];
+const rows=[['Eyes',g.en+(g.bu>.5?' bulging':' sunken')],['Horns',horns],['Snout',nose],['Ears',g.eS>2?Math.round(g.eS*1.4)+' mm':'None'],['Print height',printH?printH+' mm (bred at '+Math.round(shown(e).zTop)+' mm)':Math.round(shown(e).zTop)+' mm, as bred'],['Name plate',plate.trim()?plate.trim()+', letters '+(shown(e).text.letterMm*(printH?1:1/forPrint(e).scale)).toFixed(1)+' mm'+(shown(e).text.tooSmall?' (may not read)':''):'None'],['Overhang share',(e.of*100).toFixed(1)+'% (max 1.5%)'],['Supports','None needed']];
 sp.innerHTML=rows.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('');hint.textContent='Weirdness '+faceWeird(g).toFixed(1)+' (dial aims for '+target().toFixed(1)+'). Drag the render to turn it.'}
 function fPick(i){fSel=i;fRenderAll();fDetail()}
 const target=()=>1.3+dialT*11;const fit=g=>-Math.abs(faceWeird(g)-target());
@@ -74,14 +76,18 @@ const dialEl=document.getElementById('fDial'),dialOut=document.getElementById('f
 dialEl.addEventListener('input',()=>{const before=shapeAxis();dialT=dialEl.value/100;dialOut.textContent=dialWord(+dialEl.value);
 if(before!==shapeAxis()){const all=fArch.filter(Boolean);fArch=[];for(const e of all){const id=fSlot(e.g);if(!fArch[id]||fit(e.g)>fit(fArch[id].g))fArch[id]=e}fSel=-1;document.getElementById('fAxX').textContent=shapeAxis()?'wider heads →':'more eyes →';fRenderAll()}
 if(fSel>=0)fDetail()});
-const nameEl=document.getElementById('fName');nameEl.addEventListener('input',()=>{const v=cleanName(nameEl.value);if(nameEl.value!==v)nameEl.value=v;plate=v;if(fSel>=0&&fArch[fSel])fDetail()});
+const nameEl=document.getElementById('fName');nameEl.addEventListener('input',()=>{const v=cleanName(nameEl.value);if(nameEl.value!==v)nameEl.value=v;plate=v;store.set('uao.plate',v);if(fSel>=0&&fArch[fSel])fDetail()});
+const sizeEl=document.getElementById('fSize'),sizeOut=document.getElementById('fSizeOut'),bredBtn=document.getElementById('fBred');
+const setSize=v=>{printH=v;sizeOut.textContent=v?v+' mm':'As bred';if(v)sizeEl.value=v;bredBtn.hidden=!v;store.set('uao.height',String(v));if(fSel>=0&&fArch[fSel])fDetail()};
+sizeEl.addEventListener('input',()=>setSize(+sizeEl.value));bredBtn.addEventListener('click',()=>setSize(0));
+{const p0=cleanName(store.get('uao.plate')||'');if(p0){plate=p0;nameEl.value=p0}const h0=+(store.get('uao.height')||0);if(h0>=25&&h0<=150)setSize(h0)}
 const fLimEl=document.getElementById('fLim'),fLimOut=document.getElementById('fLimOut');
 fLimEl.addEventListener('input',()=>{fLim=+fLimEl.value;fLimOut.textContent=fLim+'°';fArch=fArch.map(e=>{if(!e)return e;e.of=overFrac(e.s,fLim);return e.of<=TOL?e:undefined});fRenderAll();if(fSel>=0)fDetail()});
 document.getElementById('fCopy').addEventListener('click',()=>{const e=fArch[fSel],out=document.getElementById('fOut');if(!e){document.getElementById('fHint').textContent='Select a head first.';return}const o={};for(const [n] of GENES)o[n]=+e.g[n].toFixed(3);const txt='UAO-HEAD-1 '+JSON.stringify(o);out.value=txt;out.hidden=false;out.select();
 try{navigator.clipboard.writeText(txt).then(()=>{document.getElementById('fHint').textContent='Genome copied. Paste it to Claude to turn it into an STL.'},()=>{document.getElementById('fHint').textContent='Copy blocked here. Select the text below and copy it by hand.'})}catch(err){document.getElementById('fHint').textContent='Copy blocked here. Select the text below and copy it by hand.'}});
 document.getElementById('fStl').addEventListener('click',async()=>{const e=fArch[fSel],btn=document.getElementById('fStl'),hint=document.getElementById('fHint');if(!e){hint.textContent='Select a head first.';return}if(btn.dataset.busy)return;btn.dataset.busy='1';const label=btn.textContent;
-try{const m=dropToBed(await meshFaceClean(shown(e),plate.trim()?0.4:0.5,(f)=>{btn.textContent='Meshing '+Math.round(f*100)+'%'},()=>new Promise(r=>setTimeout(r,0))));const st=meshStats(m);const blob=new Blob([toBinarySTL(m,'head '+(fSel+1))],{type:'model/stl'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='odd-head-'+(fSel+1)+'-'+Date.now().toString(36)+'.stl';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-hint.textContent='STL ready: '+st.triangles.toLocaleString()+' triangles, '+st.size.map(v=>Math.round(v)).join(' × ')+' mm, '+(st.volume/1000).toFixed(1)+' cm³, '+(m.badEdges?m.badEdges+' pinch edges (the slicer should cope)':'watertight')+'.'}
+try{const fp=forPrint(e);const m=await meshFaceClean(fp.d,cellFor(fp.scale,!!fp.d.text),(f)=>{btn.textContent='Meshing '+Math.round(f*100)+'%'},()=>new Promise(r=>setTimeout(r,0)));if(printH)scaleToHeight(m,printH);else dropToBed(m);const st=meshStats(m);const blob=new Blob([toBinarySTL(m,'head '+(fSel+1))],{type:'model/stl'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='odd-head-'+(fSel+1)+(plate.trim()?'-'+plate.trim().replace(/[^A-Z0-9]+/g,'-'):'')+'-'+Math.round(st.size[2])+'mm.stl';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+hint.textContent='STL ready ('+(printH?'scaled to '+printH+' mm':'as bred')+'): '+st.triangles.toLocaleString()+' triangles, '+st.size.map(v=>Math.round(v)).join(' × ')+' mm, '+(st.volume/1000).toFixed(1)+' cm³, '+(m.badEdges?m.badEdges+' pinch edges (the slicer should cope)':'watertight')+'.'}
 catch(err){hint.textContent='Meshing failed: '+err.message}finally{btn.textContent=label;delete btn.dataset.busy}});
 let spin=!reduce,dragX=null,last=0;const fig=document.getElementById('fFig');
 fig.addEventListener('pointerdown',e=>{dragX=e.clientX;spin=false;fig.setPointerCapture(e.pointerId)});

@@ -102,10 +102,11 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <h3 id="fTitle">Nothing selected</h3>
 <table class="spec" id="fSpec"></table>
 <div class="key"><span><i style="background:var(--pla)"></i>Prints cleanly</span><span><i style="background:var(--warn)"></i>Overhang past the limit</span></div>
+<div class="namefield"><label for="fSize">Print height</label><input type="range" id="fSize" min="25" max="150" step="5" value="60" style="flex:1;accent-color:var(--pla)"><output id="fSizeOut" style="font-weight:500;color:var(--ink);white-space:nowrap;min-width:4.5em;text-align:right">As bred</output><button id="fBred" hidden style="min-height:36px;padding:0 10px">As bred</button></div>
 <label class="namefield">Name plate <input id="fName" maxlength="10" placeholder="ODD BOB" autocomplete="off" spellcheck="false"></label>
 <div class="copyrow"><button id="fStl" class="primary" style="background:var(--pla);border-color:var(--pla);color:#fff">Download STL</button><button id="fCopy">Copy genome</button></div>
 <textarea id="fOut" rows="3" readonly hidden aria-label="Genome text"></textarea>
-<p class="hint" id="fHint">Tap Breed a few times, then tap any filled square. Drag the big render to turn it. Download STL gives a watertight mesh, flat on the bed and ready for the slicer. Type a name to engrave it on the base.</p>
+<p class="hint" id="fHint">Tap Breed a few times, then tap any filled square. Drag the big render to turn it. Download STL gives a watertight mesh, flat on the bed and ready for the slicer. Set a print height to scale it, and type a name to engrave it on the base. Both are remembered in this browser.</p>
 </aside>
 </div></section>
 
@@ -171,6 +172,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <div class="row"><b>v0.2</b><p>Odd heads: signed-distance busts rendered in 3D, with an overhang map and a genome you can copy.</p><span class="tag done">Built</span></div>
 <div class="row"><b>v1</b><p>Genome to STL: surface-nets meshing of the same signed-distance field, checked watertight and flat on the bed, ready for OrcaSlicer.</p><span class="tag done">Built</span></div>
 <div class="row"><b>v1.1</b><p>Weirdness dial, anatomy pass (eyeballs, pupils, lips, nostrils, cheeks) and engraved name plates.</p><span class="tag done">Built</span></div>
+<div class="row"><b>v1.2</b><p>Print height from 25 to 150 mm, with mesh detail and engraving depth kept constant in real millimetres. Faster narrow-band meshing.</p><span class="tag done">Built</span></div>
 <div class="row"><b>v2</b><p>Whole creatures: stick skeletons with limbs, plus orientation search so each design finds its best way to sit on the plate.</p><span class="tag">Proposed</span></div>
 <div class="row"><b>v3</b><p>Strand route: generate toolpaths directly, with free-air bridges, woven lattices and springy coils that no slicer would produce.</p><span class="tag">Proposed</span></div>
 <div class="row"><b>v4</b><p>Closing the loop: print a batch, grade it on the bench, and feed the results back so the generator learns what reality accepts.</p><span class="tag">Proposed</span></div>
@@ -185,6 +187,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1
 <section class="band log"><div class="wrap">
 <h2>Log</h2>
 <ul>
+<li><time>12 Dec 2026</time> · Print height. STLs scale to an exact height, about 0.5 mm mesh detail at any size, and name-plate depth and stroke stay the same in real millimetres. Meshing evaluates the shape in full only near its surface: 2× faster, and identical on 16 of 16 test heads.</li>
 <li><time>12 Dec 2026</time> · Anatomy pass and weirdness dial. Eyeballs with pupils sit in their sockets, and lips, nostrils and cheeks are added. Keepers now aim for a target weirdness instead of the maximum. Name plates: up to 10 characters engraved 0.7 mm deep into a taller base. The renderer now reads its data from a texture, so phones with small uniform limits can draw it.</li>
 <li><time>12 Dec 2026</time> · v1 STL export. Heads are now clipped flat at the bed; the mesher re-grids if it finds pinch edges. 16 of 16 test heads came out watertight.</li>
 <li><time>10 Dec 2026</time> · v0.2 odd heads added. The 1.5% overhang allowance is a rough rule of thumb, not yet tested against real prints.</li>

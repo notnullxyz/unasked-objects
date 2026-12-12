@@ -18,13 +18,27 @@ function meshFace(d, h, onProgress, yieldFn, shift) {
   const tick = yieldFn || (() => Promise.resolve());
 
   return (async () => {
+    // Narrow band: sample a coarse grid first, then evaluate the fine grid exactly only
+    // where the coarse distance says the surface could be near. Far points inherit the
+    // coarse value, which has the right sign, and never sit on a sign-changing edge.
+    const S = 4, cnx = Math.ceil((nx - 1) / S) + 1, cny = Math.ceil((ny - 1) / S) + 1, cnz = Math.ceil((nz - 1) / S) + 1;
+    const C = new Float32Array(cnx * cny * cnz);
+    for (let c = 0; c < cnz; c++) {
+      for (let b = 0; b < cny; b++)
+        for (let a = 0; a < cnx; a++) C[(c * cny + b) * cnx + a] = mapFn(x0 + a * S * h, y0 + b * S * h, z0 + c * S * h, d);
+      if (onProgress && c % 4 === 0) { onProgress(0.1 * c / cnz); await tick(); }
+    }
+    const band = (S * .5 * Math.sqrt(3)) * h * 1.6 + 3 * h + 1;
     for (let k = 0; k < nz; k++) {
-      const z = z0 + k * h;
+      const z = z0 + k * h, ck = Math.min(cnz - 1, Math.round(k / S));
       for (let j = 0; j < ny; j++) {
-        const y = y0 + j * h, row = k * sxy + j * nx;
-        for (let i = 0; i < nx; i++) F[row + i] = mapFn(x0 + i * h, y, z, d);
+        const y = y0 + j * h, row = k * sxy + j * nx, cj = Math.min(cny - 1, Math.round(j / S));
+        for (let i = 0; i < nx; i++) {
+          const cv0 = C[(ck * cny + cj) * cnx + Math.min(cnx - 1, Math.round(i / S))];
+          F[row + i] = Math.abs(cv0) > band ? cv0 : mapFn(x0 + i * h, y, z, d);
+        }
       }
-      if (onProgress && k % 4 === 0) { onProgress(0.85 * k / nz); await tick(); }
+      if (onProgress && k % 4 === 0) { onProgress(0.1 + 0.75 * k / nz); await tick(); }
     }
 
     // One vertex per cell that the surface passes through.
@@ -112,8 +126,9 @@ function badEdges(m) {
 async function meshFaceClean(d, h, onProgress, yieldFn) {
   let best = null, bestBad = Infinity;
   const tries = [[1, 0], [1, 0.37], [1, 0.61], [0.86, 0.19], [0.86, 0.53], [0.74, 0.29], [0.74, 0.71]];
-  for (let s = 0; s < tries.length; s++) {
-    const prog = onProgress ? f => onProgress(Math.min(0.99, (s + f) / 3), s) : null;
+  const big = (d.xr * d.yr * d.zTop * 4) / (h * h * h) > 6e6, maxTries = big ? 3 : tries.length;
+  for (let s = 0; s < maxTries; s++) {
+    const prog = onProgress ? f => onProgress(Math.min(0.99, (s + f) / Math.min(3, maxTries)), s) : null;
     const m = await meshFace(d, h * tries[s][0], prog, yieldFn, tries[s][1]);
     const bad = badEdges(m);
     if (bad < bestBad) { best = m; bestBad = bad; }
@@ -129,6 +144,21 @@ function dropToBed(m) {
   for (let i = 2; i < m.pos.length; i += 3) minZ = Math.min(minZ, m.pos[i]);
   for (let i = 2; i < m.pos.length; i += 3) m.pos[i] -= minZ;
   return m;
+}
+
+// Native mesh cell for a print scale: about 0.5 mm in the final print (0.4 with a name plate).
+function cellFor(scale, named) {
+  return Math.min(.6, Math.max(.22, (named ? .4 : .5) / (scale || 1)));
+}
+
+// Scale so the mesh is exactly `height` mm tall, sitting on z = 0. Returns the applied factor.
+function scaleToHeight(m, height) {
+  dropToBed(m);
+  let top = 0;
+  for (let i = 2; i < m.pos.length; i += 3) top = Math.max(top, m.pos[i]);
+  const f = height && top > 0 ? height / top : 1;
+  if (f !== 1) for (let i = 0; i < m.pos.length; i++) m.pos[i] *= f;
+  return f;
 }
 
 function meshStats(m) {
@@ -184,4 +214,4 @@ function parseGenome(text) {
   return g;
 }
 
-if (typeof module !== 'undefined') module.exports = { meshFace, meshFaceClean, badEdges, dropToBed, meshStats, toBinarySTL, parseGenome };
+if (typeof module !== 'undefined') module.exports = { cellFor, scaleToHeight, meshFace, meshFaceClean, badEdges, dropToBed, meshStats, toBinarySTL, parseGenome };

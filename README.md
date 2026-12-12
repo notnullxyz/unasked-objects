@@ -28,7 +28,8 @@ No build step and no dependencies. Open `index.html`, or serve the folder with `
 
 ```
 node tools/stats.js 300 45 0.015   # count, overhang limit in degrees, tolerance
-node tools/genome-to-stl.js --random head.stl 0.5   # or paste a 'UAO-HEAD-1 {...}' genome
+node tools/genome-to-stl.js --random head.stl --height=80 --name="ODD BOB" --weird=0.3
+node tools/genome-to-stl.js 'UAO-HEAD-1 {...}' head.stl --height=60   # a genome copied from the page
 ```
 
 ## Deploy
@@ -38,6 +39,7 @@ Every push to `main` runs `tools/stats.js` as a smoke test, then deploys to GitH
 ## Roadmap
 
 - **v1 (done):** genome to STL. Surface nets over the same SDF, re-gridded until watertight, clipped flat at z = 0
+- **v1.1 / v1.2 (done):** weirdness dial, anatomy pass, engraved name plates, print height
 - **v2:** whole creatures from stick skeletons, plus orientation search
 - **v3:** strand route, with toolpaths written directly as G-code
 - **v4:** print, grade on the bench, feed results back
