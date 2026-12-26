@@ -41,7 +41,7 @@ if(q.t===3){let d=1e9;const p=q.p;for(let i=0;i<p.length-1;i++){const a=p[i],b=p
 return z-q.h}
 
 /* Genes in, list of blended primitives out. */
-function grow(t,seed){
+function grow(t,seed,lim=45){
 /* Growths only sprout past a threshold. Otherwise every head carries a few faint ones, which just reads as noise. */
 t={...t};for(const k of['horns','spines','warts','barbels','wrinkle'])t[k]=t[k]<.25?-1:.12+(t[k]-.25)/.75*.88;
 const R=rng(seed||1),P=[],lo=[1e9,1e9,-1.6],hi=[-1e9,-1e9,-1e9];
@@ -62,6 +62,31 @@ const local=(x,y,z,n=P.length)=>{let d=1e3;for(let i=0;i<n;i++)d=blend(P[i],d,x,
 const skin=(o,v,far=75)=>{const l=Math.hypot(...v);v=v.map(c=>c/l);let s=far;while(s>0){const d=local(o[0]+v[0]*s,o[1]+v[1]*s,o[2]+v[2]*s);if(d<.05)break;s-=Math.max(.25,d*.6)}s=Math.max(s,0);return{p:[o[0]+v[0]*s,o[1]+v[1]*s,o[2]+v[2]*s],v}};
 const front=(x,z)=>skin([x,yo-2,z],[0,1,0]).p[1];
 const c=[0,yo,zc];
+/* Hard parts: eyeballs, teeth, horns, spines. Each is an exact solid with true edges, never blended with the flesh.
+   The flesh only knows a core of each, a little smaller, so it can support it from inside without covering it. */
+const hard=[],holes=[],T=[],IN=.35;
+const core=(p)=>{const c=[0,1,2].map(i=>(Math.min(...p.map(q=>q[i]))+Math.max(...p.map(q=>q[i])))/2);hard.push({t:3,p,c,R:Math.max(...p.map(q=>Math.hypot(q[0]-c[0],q[1]-c[1],q[2]-c[2])+q[3]))});for(const q of p)ext(q,q[3]+IN)};
+const norm=v=>{const l=Math.hypot(...v)||1;return v.map(q=>q/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+/* Skin a stack of rings (same point count, first to last along the axis) and close both ends */
+const loft=rings=>{const n=rings[0].length,mid=r=>[0,1,2].map(i=>r.reduce((s,q)=>s+q[i],0)/n),tri=(a,b,d)=>T.push(...a,...b,...d);
+ for(let k=0;k<rings.length-1;k++)for(let i=0;i<n;i++){const j=(i+1)%n,A=rings[k],B=rings[k+1];tri(A[i],A[j],B[j]);tri(A[i],B[j],B[i])}
+ const a=rings[0],b=rings[rings.length-1],ma=mid(a),mb=mid(b);for(let i=0;i<n;i++){const j=(i+1)%n;tri(ma,a[j],a[i]);tri(mb,b[i],b[j])}};
+/* u and v span the ring; u x v must point along the axis */
+const ring=(o,u,v,a,b,n)=>Array.from({length:n},(_,i)=>{const t=i/n*6.283185307,x=Math.cos(t)*a,y=Math.sin(t)*b;return[0,1,2].map(j=>o[j]+u[j]*x+v[j]*y)});
+/* Eyeball turned on a lathe: white, a stepped iris, and a flat-bottomed pupil with a true rim */
+const eyeball=(o,r,gaze)=>{const w=norm(gaze),u=norm(cross([0,0,1],w)),v=cross(w,u),at=(d,q)=>ring([0,1,2].map(j=>o[j]+w[j]*d),u,v,q,q,40),L=[],st=Math.max(.3,r*.085),ir=.6,pr=Math.max(.62,r*.27),R2=r+st;
+ for(let i=1;i<=22;i++){const a=Math.PI*(1-i/22)+Math.asin(ir)*(i/22);L.push(at(r*Math.cos(a),r*Math.sin(a)))}
+ const a0=Math.asin(ir*r/R2),a1=Math.asin(pr/R2);for(let i=0;i<=5;i++){const a=mix(a0,a1,i/5);L.push(at(R2*Math.cos(a),R2*Math.sin(a)))}
+ const depth=Math.max(.8,r*.3),fl=R2*Math.cos(a1)-depth;L.push(at(fl,pr*.94));loft(L);
+ core([[...o,r-IN],[...o,r-IN]]);const h=[0,1,2].map(j=>o[j]+w[j]*(fl+pr*.6)),e=[0,1,2].map(j=>o[j]+w[j]*(r+3));holes.push({t:3,p:[[...h,pr+.45],[...e,pr+.45]],c:h,R:99})};
+/* Curved horn or tusk. Points are [x,y,z,radius]; ribs gives it growth rings with real steps */
+const horn=(pts,ribs,flat=1)=>{const P=[],n=pts.length,g=i=>pts[clamp(i,0,n-1)];for(let i=0;i<n-1;i++)for(let k=0;k<10;k++){const t=k/10,a=g(i-1),b=g(i),d=g(i+1),e=g(i+2);P.push([0,1,2,3].map(j=>j===3?mix(b[3],d[3],t):.5*(2*b[j]+(d[j]-a[j])*t+(2*a[j]-5*b[j]+4*d[j]-e[j])*t*t+(3*b[j]-a[j]-3*d[j]+e[j])*t*t*t)))}P.push(pts[n-1]);
+ const L=[];let u=[1,0,0],run=0;const last=P.length-1;P.forEach((q,i)=>{const w=norm([0,1,2].map(j=>P[Math.min(last,i+1)][j]-P[Math.max(0,i-1)][j]));u=norm(cross(cross(w,Math.abs(w[0])>.95?[0,1,0]:u),w));const v=cross(w,u),a=q[3];
+  const step=ribs&&i>3&&i<last-3&&i%3===0;if(step)L.push(ring(q,u,v,a*.86*flat,a*.86,28));L.push(ring(q,u,v,a*flat*(step?1.04:1),a*(step?1.04:1),28))});loft(L);
+ core(pts.map(q=>[q[0],q[1],q[2],Math.max(.15,q[3]*flat*.86-IN)]))};
+/* Tooth: a bevelled peg or a faceted fang, from root to tip */
+const tooth=(a,b,w,d,fang)=>{const ax=norm([b[0]-a[0],b[1]-a[1],b[2]-a[2]]),u=norm(cross([0,1,0],ax)),v=cross(ax,u),lay=(t,f)=>{const o=[0,1,2].map(j=>mix(a[j],b[j],t)),q=.42;return[[1,-q],[1,q],[q,1],[-q,1],[-1,q],[-1,-q],[-q,-1],[q,-1]].map(([x,y])=>[0,1,2].map(j=>o[j]+u[j]*x*w*f+v[j]*y*d*f))};
+ loft(fang?[lay(0,1),lay(.45,.86),lay(1,.12)]:[lay(0,.92),lay(.86,1),lay(1,.8)]);core([[...a,Math.max(.2,Math.min(w,d)*.9-IN)],[...b,fang?.12:Math.max(.2,Math.min(w,d)*.7-IN)]])};
 
 /* Skull */
 const sq=2+Math.max(0,t.block)*4;
@@ -89,9 +114,9 @@ else{const top=ec>>1,bot=ec-top;for(let i=0;i<bot;i++)E.push([mix(-half,half,bot
 E.forEach((e,i)=>{e[1]+=t.asym*(i%2?2.6:-1.2);e[2]=er*(1+t.asym*(i%2?.3:-.2));e[3]=front(e[0],e[1])});
 if(t.brow>-.5&&ec<4){const b=t.brow+.5,r=1.1+1.5*b,ang=1.2+2.2*t.brow;for(const s of[-1,1]){const x=ec===1?er*1.1:half+er*.9,z=ez+er+r*.4,pt=(X,Z)=>[X,front(X,Z)+r*.1,Z];const A=pt(s*.5,z-ang*.4),B=pt(s*x*.55,z),C=pt(s*x,z+ang);chain([[...A,r],[...B,r*1.05],[...C,r*.6]],2)}}
 for(const[x,z,r,y]of E){
- if(t.bulge>-.35){const o=y-r*(.42-.5*Math.max(0,t.bulge));ell([x,o+r*.5,z],[r*1.18,r*1.1,r*1.18],1.6,-1);ell([x,o,z],[r,r,r],.5);
-  ell([x,o-r*.12,z+r*.34],[r*1.16,r*1.08,r*.86],.5);ell([x,o+r*1.02,z-r*.12],[r*.36,r*.42,r*.36],.5,-1)}
- else{const g=-t.bulge;ell([x,y+r*.1,z],[r*1.15,r*(.8+.7*g),r*1.05],1.8,-1);if(g<.8)ell([x,y-r*.75,z],[r*.5,r*.5,r*.5],.5)}}
+ if(t.bulge>-.35){const o=y-r*(.42-.5*Math.max(0,t.bulge));ell([x,o+r*.5,z],[r*1.18,r*1.1,r*1.18],1.6,-1);eyeball([x,o,z],r,[x/W*.22,1,-.04]);
+  ell([x,o-r*.12,z+r*.34],[r*1.16,r*1.08,r*.86],.5)}
+ else{const g=-t.bulge;ell([x,y+r*.1,z],[r*1.15,r*(.8+.7*g),r*1.05],1.8,-1);if(g<.92)eyeball([x,y-r*.62,z],r*.6,[x/W*.15,1,0])}}
 
 /* Nose, or the hole where one used to be */
 const zn=mz?zc-H*.24:Math.min(ez-er*.4,zc-H*.04);
@@ -101,13 +126,18 @@ else if(!mz)for(const s of[-1,1])cap([s*.7,front(0,zn-2)+.4,zn],[s*1.7,front(s*1
 else for(const s of[-1,1]){const y=front(s*2.4,zc-H*.3);ell([s*2.4,y+.3,zc-H*.3],[1.2,1.6,1],.7,-1)}
 
 /* Mouth: a chain of segments that follows the skin */
-{const mw=Math.min(W*.92,(mz?6.5:7.5)*Math.exp(.6*t.mouth)),zm=mz?zc-H*.52:zc-H*(.5+.04*t.jaw),N=12,cv=t.grin*4.2,gap=.7+Math.max(0,t.teeth)*1.5+(t.lips<-.4?.4:0),pt=[];
+{const mw=Math.min(W*.92,(mz?6.5:7.5)*Math.exp(.6*t.mouth)),zm=mz?zc-H*.52:zc-H*(.5+.04*t.jaw),N=12,cv=t.grin*4.2,gap=.75+(t.teeth>.12?.45+t.teeth*1.9:0)+(t.lips<-.4?.4:0),pt=[];
  for(let i=0;i<=N;i++){const u=i/N*2-1,x=u*mw,z=zm+cv*(u*u-.4)+t.asym*u*2.2;pt.push([x,front(x,z),z])}
  const lip=1.35+1.25*t.lips;if(lip>.35)for(const s of[1,-1])chain(pt.map((q,j)=>{const e=Math.sqrt(Math.max(0,1-(j/N*2-1)**2));return[q[0],q[1]-lip*.1,q[2]+s*(gap*.6*e+lip*.62),lip*(.55+.5*e)]}),1);
  chain(pt.map((q,j)=>[q[0],q[1]+.6,q[2],gap*(.45+.55*Math.sqrt(Math.max(0,1-(j/N*2-1)**2)))]),.5,-1);
- if(t.teeth>.12){const n=Math.round(clamp(mw*.62,3,9)),w=mw*.84/n;for(let i=0;i<n;i++){const u=(i+.5)/n*2-1,x=u*mw*.84,z=zm+cv*(u*u-.4)+t.asym*u*2.2,y=front(x,z),big=1+R()*.5;
-   cap([x,y-1.1,z+gap*1.5],[x,y+.1,z-gap*.55*big],w*.72,w*.4,.4);if(R()<.7)cap([x+w*.5,y-1.2,z-gap*1.6],[x+w*.5,y-.1,z+gap*.2],w*.6,w*.35,.4)}
-  if(t.teeth>.6)for(const s of[-1,1]){const x=s*mw*.72,z=zm+cv*.12,y=front(x,z);cap([x,y-.8,z-gap],[x*1.06,y+2.2,z+4.5*t.teeth],1.7,.6,.6)}}}
+ if(t.teeth>.12){chain(pt.slice(1,-1).map(q=>[q[0]*.94,q[1]-1,q[2],gap*.8]),.4,-1);
+  /* How far out the print filler under the upper lip and cheek will reach: teeth stand just proud of that */
+  const slope=Math.tan((lim-1.5)*Math.PI/180),shade=(x,z)=>{let y=front(x,z)+Math.max(.2,lip*.9);for(let h=1;h<12;h+=1)y=Math.max(y,front(x,z+h)+(h<gap+lip*1.6?Math.max(0,lip*.9):0)-h*slope);return Math.min(y+.2,front(x,z)+Math.max(0,lip*.9)+2.4)};
+  /* Each lower tooth carries the upper one: they meet at a bevelled joint, so nothing hangs in the air. Fangs lie over the row. */
+  const n=Math.round(clamp(mw*(.72-.2*t.teeth),4,9)),w=mw*.88/n;for(let i=0;i<n;i++){const u=(i+.5)/n*2-1,x=u*mw*.88,z=zm+cv*(u*u-.4)+t.asym*u*2.2,e=Math.sqrt(1-u*u*.75),G=gap*e+.7,m=z+(R()-.5)*gap*e*(.3+t.teeth),lean=(R()-.5)*w*.5*t.teeth,d=Math.max(.8,w*.6),y=shade(x,z)-d,gone=R()<.16*t.teeth,f=R()<.42*t.teeth;
+   if(gone)continue;tooth([x,y-1,z-G],[x+lean,y-.1,m+.06],w*.9,d,false);tooth([x,y-.5,z+G],[x+lean,y,m-.06],w*.94,d,false);
+   if(f)tooth([x,y+.25,z+G],[x+lean,y+.45,m-gap*e*.6],w*.8,d,true)}
+  if(t.teeth>.55)for(const s of[-1,1]){const x=s*mw*.7,z=zm+cv*.1,y=shade(x,z)-1.1,k=t.teeth;horn([[x,y-1.9,z-gap-.6,1.6],[x*1.05,y+1.5,z+.6,1.5],[x*1.13,y+2.1,z+3.2*k,1],[x*1.12,y+1.5,z+6*k,.2]],false)}}}
 
 /* Ears */
 if(t.ears>-.6)for(const s of[-1,1]){const k=1+s*t.asym*.35,L=(5+12*(t.ears+.6)/1.6)*k,a=.35+1.05*t.earup,b=skin([0,yo-1,zc+H*.02],[s,-.05,.02]),r=2.2+L*.2,p=[b.p[0]-s*1.5,b.p[1],b.p[2]],e=[p[0]+s*Math.cos(a)*L,p[1]-L*.18,p[2]+Math.sin(a)*L];
@@ -116,11 +146,14 @@ if(t.ears>-.6)for(const s of[-1,1]){const k=1+s*t.asym*.35,L=(5+12*(t.ears+.6)/1
 /* Horns: three-jointed, fanned across the crown */
 if(t.horns>.1){const n=1+Math.floor((t.horns-.1)/.901*5),L=(9+11*(t.hornlen+1)/2+4*Math.max(0,t.hornlen))/3,r0=2.1+1.3*(t.hornlen+1)/2;
  for(let i=0;i<n;i++){const u=n===1?0:i/(n-1)*2-1,b=skin(c,[u*.95,.18,1-.25*Math.abs(u)]);let a=Math.atan2(u*1.1,1),f=.25,p=b.p.map((q,j)=>q-b.v[j]*1.5);const side=u<0?-1:u>0?1:0,H=[[...p,r0]];
-  for(let j=0;j<3;j++){const v=[Math.sin(a)*Math.cos(f),Math.sin(f),Math.cos(a)*Math.cos(f)],e=p.map((q,m)=>q+v[m]*L);H.push([...e,r0*(1-(j+1)*.29)]);p=e;if(side)a-=side*t.curl*.62;else f-=t.curl*.5}chain(H,1.8)}}
-if(t.spines>.1){const n=5+Math.round(3*t.spines);for(let i=0;i<n;i++){const u=i/(n-1),a=mix(.75,-1.35,u),b=skin(c,[0,Math.sin(a),Math.cos(a)]),L=(3+10*t.spines)*(.55+.45*Math.sin(3.14*(u*.8+.15)))*(.85+.3*R()),v=b.v;cap(b.p.map((q,j)=>q-v[j]*1.5),[b.p[0],b.p[1]+v[1]*L-1.5,b.p[2]+v[2]*L+1],2.5,.9,1.4)}}
+  for(let j=0;j<3;j++){const v=[Math.sin(a)*Math.cos(f),Math.sin(f),Math.cos(a)*Math.cos(f)],e=p.map((q,m)=>q+v[m]*L);H.push([...e,r0*(1-(j+1)*.29)]);p=e;if(side)a-=side*t.curl*.62;else f-=t.curl*.5}H[3][3]=.22;horn(H,true)}}
+if(t.spines>.1){const n=5+Math.round(3*t.spines);for(let i=0;i<n;i++){const u=i/(n-1),a=mix(.75,-1.35,u),b=skin(c,[0,Math.sin(a),Math.cos(a)]),L=(3+10*t.spines)*(.55+.45*Math.sin(3.14*(u*.8+.15)))*(.85+.3*R()),v=b.v;horn([[...b.p.map((q,j)=>q-v[j]*1.8),2.7],[b.p[0],b.p[1]+v[1]*L*.5-.3,b.p[2]+v[2]*L*.5,1.9],[b.p[0],b.p[1]+v[1]*L-1.8,b.p[2]+v[2]*L+.8,.2]],false,.62)}}
 if(t.warts>.1){const n=Math.round(6+20*t.warts);for(let i=0;i<n;i++){const v=[R()*2-1,R()*2-1,R()*1.5-.45];if(v[1]>.35&&Math.abs(v[0])<.55&&v[2]<.55)continue;const b=skin(c,v),r=.9+R()*R()*2.6;ell(b.p.map((q,j)=>q-b.v[j]*r*.25),[r,r,r],.8)}}
 if(t.barbels>.1){const n=3+Math.round(4*t.barbels);for(let i=0;i<n;i++){const u=i/(n-1)*2-1,x=u*W*.55,z=zc-H*.72,y=front(x,z),L=(5+9*t.barbels)*(.7+.5*R()),w=(R()-.5)*3;let p=[x,y-1,z],e=[x+w*.5,y+2.2,Math.max(2,z-L*.5)],g=[x+w,y+1+R()*2.5,Math.max(1.5,z-L)];chain([[...p,2.1],[...e,1.7],[...g,1.1]],1.2)}}
-return{P,nSkull,zc,H,W,yo,taper,bend,twist,lo,hi,wr:Math.max(0,t.wrinkle)}}
+/* The skull's taper, twist and bend, applied to the hard parts point by point */
+const warp=(x,y,Z)=>{const u=clamp((Z-zc)/H,-1,1.5),up=clamp((u+1)/2,0,1.2),k=1+taper*u;y-=yo;if(twist){const a=-twist*(up-.6),c=Math.cos(a),n=Math.sin(a),q=x*c-y*n;y=x*n+y*c;x=q}return[x*k+bend*up*up,y*k+yo,Z]};
+for(let i=0;i<T.length;i+=3){const q=warp(T[i],T[i+1],T[i+2]);T[i]=q[0];T[i+1]=q[1]}
+return{hard,holes,T,P,nSkull,zc,H,W,yo,taper,bend,twist,lo,hi,wr:Math.max(0,t.wrinkle)}}
 
 /* Smooth union, carve and intersect */
 function blend(q,d,x,y,z){const k=q.k;
@@ -129,10 +162,12 @@ const dx=x-q.c[0],dy=y-q.c[1],dz=z-q.c[2],far=Math.sqrt(dx*dx+dy*dy+dz*dz)-q.R;
 if(q.op===1){if(far>d+k)return d;const s=prim(q,x,y,z),h=Math.max(k-Math.abs(d-s),0)/k;return Math.min(d,s)-h*h*k*.25}
 if(-far<d-k)return d;const s=-prim(q,x,y,z),h=Math.max(k-Math.abs(d-s),0)/k;return Math.max(d,s)+h*h*k*.25}
 /* Whole head, with taper, twist and lopsided bend undone first */
-function field(g,X,Y,Z){const u=clamp((Z-g.zc)/g.H,-1,1.5),up=clamp((u+1)/2,0,1.2),s=1/(1+g.taper*u);let x=(X-g.bend*up*up)*s,y=(Y-g.yo)*s;
+function field(g,X,Y,Z,hole){const u=clamp((Z-g.zc)/g.H,-1,1.5),up=clamp((u+1)/2,0,1.2),s=1/(1+g.taper*u);let x=(X-g.bend*up*up)*s,y=(Y-g.yo)*s;
 if(g.twist){const a=g.twist*(up-.6),c=Math.cos(a),n=Math.sin(a),t=x*c-y*n;y=x*n+y*c;x=t}y+=g.yo;
+if(hole){let d=1e3;for(const q of g.holes)d=Math.min(d,prim(q,x,y,Z));return d}
 let d=1e3;const P=g.P;for(let i=0;i<P.length;i++){const q=P[i];d=q.raw?blend(q,d,X,Y,Z):blend(q,d,x,y,Z);
  if(i===g.nSkull-1&&g.wr>0&&d<6)d+=g.wr*.75*Math.sin(Z*1.25+Math.sin(x*.28)*1.7+Math.sin(y*.2))}
+for(const q of g.hard){const a=x-q.c[0],b=y-q.c[1],c=Z-q.c[2];if(Math.sqrt(a*a+b*b+c*c)-q.R<d)d=Math.min(d,prim(q,x,y,Z))}
 return Math.max(d*.9,-1.2-Z)}
 
 /* A crease sharper than the grid comes out as a staircase. So round every crease to about one nozzle line
@@ -145,7 +180,7 @@ for(let p=0;p<passes;p++)for(const s of[1,nx,nxy]){for(let q=0;q<N.length;q++){c
    every solid point must lean on solid that sits below it and closer to the neck, at the limit angle.
    Looking up that slope from an empty point and meeting flesh means the point becomes flesh too. */
 function carve(t,seed,lim,cell,maxN){
-const g=grow(t,seed),lo=g.lo.map(v=>v-2),hi=g.hi.map(v=>v+2);lo[2]=-1.7;
+const g=grow(t,seed,lim),lo=g.lo.map(v=>v-2),hi=g.hi.map(v=>v+2);lo[2]=-1.7;
 const size=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]);cell=Math.max(cell,size/maxN);
 const n=[0,1,2].map(i=>Math.ceil((hi[i]-lo[i])/cell)+2),[nx,ny,nz]=n,nxy=nx*ny,F=new Float32Array(nxy*nz).fill(9),B=6;
 for(let k0=0;k0<nz;k0+=B)for(let j0=0;j0<ny;j0+=B)for(let i0=0;i0<nx;i0+=B){
@@ -164,9 +199,11 @@ for(let k=1;k<nz-1;k++){const Z=lo[2]+k*cell;for(let j=0;j<ny;j++)for(let i=0;i<
  if(d<0){solid++;cx+=lo[0]+i*cell;cy+=lo[1]+j*cell;cz+=Z}
  if(i===0||j===0||i===nx-1||j===ny-1)d=Math.max(d,.5*cell);G[o]=d}}
 soften(G,nx,ny,nz,cell,Math.max(1,Math.round((.45/cell)**2*1.6)));
+/* Pupils are cut last, or the print reshaping would fill them in again. Their roofs are short bridges. */
+if(g.holes.length)for(let k=1,o=nxy;k<nz-1;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++,o++)if(G[o]<3*cell)G[o]=Math.max(G[o],-field(g,lo[0]+i*cell,lo[1]+j*cell,lo[2]+k*cell,true));
 for(let o=0;o<G.length;o++)if(Math.abs(G[o])<.02*cell)G[o]=G[o]<0?-.02*cell:.02*cell;
 for(let o=0;o<nxy;o++){G[o]=Math.max(G[o],cell);G[o+(nz-1)*nxy]=Math.max(G[o+(nz-1)*nxy],cell)}
-return{F,G,n,lo,cell,added:added/Math.max(1,solid),vol:solid*cell**3,com:[cx/solid,cy/solid,cz/solid]}}
+return{T:g.T,F,G,n,lo,cell,added:added/Math.max(1,solid),vol:solid*cell**3,com:[cx/solid,cy/solid,cz/solid]}}
 
 /* Marching cubes case table: the classic Lorensen/Bourke table, taken from three.js (MIT, (c) 2010-2024 three.js authors). */
 /* Marching cubes: grid in, watertight indexed mesh out */
@@ -187,7 +224,11 @@ for(let q=0;q<I.length;q+=3){const a=I[q]*3,b=I[q+1]*3,d=I[q+2]*3,ux=P[b]-P[a],u
 {const g=(x,y,z)=>{const i=Math.min(nx-2,Math.max(0,x|0)),j=Math.min(ny-2,Math.max(0,y|0)),k=Math.min(nz-2,Math.max(0,z|0)),a=x-i,b=y-j,c=z-k,o=i+j*nx+k*nxy;return mix(mix(mix(G[o],G[o+1],a),mix(G[o+nx],G[o+nx+1],a),b),mix(mix(G[o+nxy],G[o+nxy+1],a),mix(G[o+nxy+nx],G[o+nxy+nx+1],a),b),c)};
 for(let v=0;v<P.length;v+=3){if(P[v+2]<0)continue;const x=(P[v]-lo[0])/cell,y=(P[v+1]-lo[1])/cell,z=(P[v+2]-lo[2])/cell,a=g(x+1,y,z)-g(x-1,y,z),b=g(x,y+1,z)-g(x,y-1,z),c=g(x,y,z+1)-g(x,y,z-1),l=Math.hypot(a,b,c),m=Math.hypot(N[v],N[v+1],N[v+2])||1;if(l>.4*cell&&(a*N[v]+b*N[v+1]+c*N[v+2])/l/m>.5){N[v]=a;N[v+1]=b;N[v+2]=c}}}
 let top=0,foot=[0,0,0,0],r=0;for(let v=0;v<P.length;v+=3){const l=Math.hypot(N[v],N[v+1],N[v+2])||1;N[v]/=l;N[v+1]/=l;N[v+2]/=l;top=Math.max(top,P[v+2]);r=Math.max(r,Math.hypot(P[v],P[v+1]));if(P[v+2]<cell){foot[0]=Math.min(foot[0],P[v]);foot[1]=Math.max(foot[1],P[v]);foot[2]=Math.min(foot[2],P[v+1]);foot[3]=Math.max(foot[3],P[v+1])}}
-return{P,N,I,A:new Float32Array(add),top,foot,r,added:c.added,com:c.com,vol:c.vol}}
+const T=new Float32Array(c.T);for(let v=0;v<T.length;v+=3){top=Math.max(top,T[v+2]);r=Math.max(r,Math.hypot(T[v],T[v+1]))}
+return{P,N,I,T,TN:facet(T),A:new Float32Array(add),top,foot,r,added:c.added,com:c.com,vol:c.vol}}
+/* Normals for the hard parts: smooth across gentle bends, sharp across edges */
+function facet(T){const N=new Float32Array(T.length),F=new Float32Array(T.length/3),M=new Map();for(let i=0;i<T.length;i+=9){const ux=T[i+3]-T[i],uy=T[i+4]-T[i+1],uz=T[i+5]-T[i+2],vx=T[i+6]-T[i],vy=T[i+7]-T[i+1],vz=T[i+8]-T[i+2],q=i/3;F[q]=uy*vz-uz*vy;F[q+1]=uz*vx-ux*vz;F[q+2]=ux*vy-uy*vx;for(let k=0;k<3;k++){const h=Math.round(T[i+k*3]*500)+','+Math.round(T[i+k*3+1]*500)+','+Math.round(T[i+k*3+2]*500);let l=M.get(h);if(!l)M.set(h,l=[]);l.push(i+k*3)}}
+for(const l of M.values())for(const a of l){const p=(a/9|0)*3,lp=Math.hypot(F[p],F[p+1],F[p+2])||1;let x=0,y=0,z=0;for(const b of l){const q=(b/9|0)*3,lq=Math.hypot(F[q],F[q+1],F[q+2])||1;if((F[p]*F[q]+F[p+1]*F[q+1]+F[p+2]*F[q+2])/lp/lq>.82){x+=F[q];y+=F[q+1];z+=F[q+2]}}const m=Math.hypot(x,y,z)||1;N[a]=x/m;N[a+1]=y/m;N[a+2]=z/m}return N}
 const headMesh=(t,seed,lim,cell,maxN=70)=>mesh(carve(t,seed,lim,cell,maxN));
 
 /* Zero-sum: every gain is paid for by everything else */

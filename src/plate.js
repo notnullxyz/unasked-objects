@@ -29,11 +29,12 @@ L.forEach((l,li)=>{let x=wide(l)/2-w/2;const z0=Hp-pad-h-li*h*1.38+w/2-out*rise*
    for(let i=1;i<M-1;i++){tri(A[0],A[i],A[i+1]);tri(B[0],B[i+1],B[i])}}
   x-=g[0]*c+gap}});
 return{T:new Float32Array(T),s,Hp,hx,fy,by,stroke:w,h,H}}
-/* Binary STL of plinth, letters and head. They overlap as closed shells, which slicers fuse. */
-function stl(p,m){const nT=p.T.length/9+m.I.length/3,b=new ArrayBuffer(84+nT*50),v=new DataView(b);v.setUint32(80,nT,true);let o=84;
+/* Binary STL of plinth, letters, eyes, teeth, horns and head. They overlap as closed shells, which slicers fuse. */
+function stl(p,m){const nT=(p.T.length+m.T.length)/9+m.I.length/3,b=new ArrayBuffer(84+nT*50),v=new DataView(b);v.setUint32(80,nT,true);let o=84;
 const put=q=>{const ux=q[3]-q[0],uy=q[4]-q[1],uz=q[5]-q[2],vx=q[6]-q[0],vy=q[7]-q[1],vz=q[8]-q[2],n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx],l=Math.hypot(...n)||1;for(let i=0;i<3;i++)v.setFloat32(o+i*4,n[i]/l,true);for(let i=0;i<9;i++)v.setFloat32(o+12+i*4,q[i],true);o+=50};
 for(let i=0;i<p.T.length;i+=9)put(p.T.subarray(i,i+9));
-const q=new Float32Array(9);for(let i=0;i<m.I.length;i+=3){for(let k=0;k<3;k++){const a=m.I[i+k]*3;q[k*3]=m.P[a]*p.s;q[k*3+1]=m.P[a+1]*p.s;q[k*3+2]=m.P[a+2]*p.s+p.Hp}put(q)}return b}
+const q=new Float32Array(9);for(let i=0;i<m.T.length;i+=9){for(let k=0;k<9;k++)q[k]=m.T[i+k]*p.s+(k%3===2?p.Hp:0);put(q)}
+for(let i=0;i<m.I.length;i+=3){for(let k=0;k<3;k++){const a=m.I[i+k]*3;q[k*3]=m.P[a]*p.s;q[k*3+1]=m.P[a+1]*p.s;q[k*3+2]=m.P[a+2]*p.s+p.Hp}put(q)}return b}
 return{make,stl,clean,G}})();
 
 /* ---- Names: anatomy picks the root, the skull plan picks the accent ---- */

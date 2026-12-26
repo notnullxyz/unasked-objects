@@ -40,6 +40,8 @@ Every push to `main` runs `tools/stats.js` as a smoke test, then deploys to GitH
 - **v1.1 / v1.2 (done):** weirdness dial, anatomy pass, engraved name plates, print height
 - **v2 (done):** busts only, 39 genes, skull plans, reshaping for print, raised name plates, generated names. Older UAO-HEAD-1 genomes do not load
 - **v2.1 (done):** starts empty, eight heads at a time, sliders in tabs, smoother meshes
+- **v2.4 (done):** eyes, teeth, horns and spines are separate hard-edged solids that overlap the flesh, like the
+  letters on the plinth. Adds image download and a light height slider
 - **v2.x:** whole creatures from stick skeletons, plus orientation search
 - **v3:** strand route, with toolpaths written directly as G-code
 - **v4:** print, grade on the bench, feed results back
