@@ -1,120 +1,111 @@
-"use strict";
 {
-const TOL=0.015,N=4,dpr=Math.min(window.devicePixelRatio||1,2);
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FS=`#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-uniform sampler2D T;uniform int NP,NS;uniform vec2 R;uniform float A,TZ,D,SL,BT,K,BR;uniform vec4 TX;
-vec4 tx(int i){return texture2D(T,vec2((float(i)+0.5)/256.0,0.5));}
-float sdE(vec3 p,vec3 r){float k0=length(p/r);float k1=length(p/(r*r));return k0*(k0-1.0)/max(k1,1e-4);}
-float sdRC(vec3 p,vec3 a,vec3 b,float r1,float r2){vec3 ba=b-a;float l2=dot(ba,ba);float rr=r1-r2;float a2=l2-rr*rr;float il2=1.0/l2;vec3 pa=p-a;float y=dot(pa,ba);float z=y-l2;vec3 q=pa*l2-ba*y;float x2=dot(q,q);float y2=y*y*l2;float z2=z*z*l2;float k=sign(rr)*rr*rr*x2;
-if(sign(z)*a2*z2>k)return sqrt(x2+z2)*il2-r2;if(sign(y)*a2*y2<k)return sqrt(x2+y2)*il2-r1;return(sqrt(x2*a2*il2)+y*rr)*il2-r1;}
-float sdC(vec3 p,vec3 c,float r,float h){vec2 d=vec2(length(p.xy-c.xy)-r,abs(p.z-c.z-h*0.5)-h*0.5);return min(max(d.x,d.y),0.0)+length(max(d,0.0));}
-float txt(vec3 p){if(NS==0||p.z<TX.w-1.5||p.z>TX.w+7.5)return 1e3;float rxy=length(p.xy);if(rxy<TX.x-2.0||p.y<0.0)return 1e3;vec2 uv=vec2(atan(-p.x,p.y)*TX.x,p.z);float b=1e9;
-for(int j=0;j<64;j++){if(j>=NS)break;vec4 s=tx(80+j);vec2 pa=uv-s.xy,ba=s.zw-s.xy;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.0,1.0);b=min(b,length(pa-ba*h));}
-return max(b-TX.z,TX.x-TX.y-rxy);}
-float map(vec3 p){float d=1e5;for(int i=0;i<40;i++){if(i>=NP)break;vec4 a=tx(i*2);vec4 b=tx(i*2+1);float s;float op;
-if(a.w<0.0){op=-a.w-1.0;s=sdE(p-a.xyz,b.xyz);}else if(b.w<0.0){op=2.0;s=sdC(p,a.xyz,a.w,-b.w);}else{op=0.0;s=sdRC(p,a.xyz,b.xyz,a.w,b.w);}
-if(op<0.5||(op>2.5&&op<3.5)){float k=op<0.5?K:K*0.35;float h=clamp(0.5+0.5*(s-d)/k,0.0,1.0);d=mix(s,d,h)-k*h*(1.0-h);}
-else if(op<1.5||op>3.5){float k=op<1.5?K*0.6:0.6;float h=clamp(0.5-0.5*(d+s)/k,0.0,1.0);d=mix(d,-s,h)+k*h*(1.0-h);}
-else d=min(d,s);}d=max(d,-txt(p));return max(d,-p.z);}
-vec3 nrm(vec3 p){vec2 e=vec2(0.03,-0.03);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
-void main(){vec2 uv=(gl_FragCoord.xy-0.5*R)/R.y;vec3 ro=vec3(sin(A)*D,cos(A)*D,TZ+D*0.18);vec3 f=normalize(vec3(0.0,0.0,TZ)-ro);vec3 r=normalize(cross(f,vec3(0.0,0.0,1.0)));vec3 u=cross(r,f);vec3 rd=normalize(f*1.8+uv.x*r+uv.y*u);
-vec3 oc=ro-vec3(0.0,0.0,TZ);float bb=dot(oc,rd);float cc=dot(oc,oc)-BR*BR;float hh=bb*bb-cc;if(hh<0.0){gl_FragColor=vec4(0.0);return;}hh=sqrt(hh);float t=max(-bb-hh,0.0);float t1=-bb+hh;bool hit=false;
-for(int i=0;i<120;i++){float h=map(ro+rd*t);if(h<0.015){hit=true;break;}t+=h*0.9;if(t>t1)break;}
-if(!hit){gl_FragColor=vec4(0.0);return;}
-vec3 p=ro+rd*t;vec3 n=nrm(p);vec3 l=normalize(vec3(0.5,0.8,0.9));float dif=max(dot(n,l),0.0);float amb=0.38+0.22*n.z;
-vec3 col=vec3(1.0,0.353,0.122);if(-n.z>SL&&p.z>BT+0.6)col=vec3(0.18,0.33,0.83);
-float sp=pow(max(dot(reflect(-l,n),-rd),0.0),24.0)*0.25;col=col*(amb+dif*0.7)+sp;gl_FragColor=vec4(min(col,1.0),1.0);}`;
-const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}';
-function renderer(cv){const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,alpha:true,premultipliedAlpha:false,antialias:true});if(!gl||!gl.getExtension('OES_texture_float'))return null;
-const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
-const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
-const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-const data=new Float32Array(1024);
-const loc=gl.getAttribLocation(pr,'p');const U={};for(const n of ['T','NP','NS','R','A','TZ','D','SL','BT','K','BR','TX'])U[n]=gl.getUniformLocation(pr,n);
-return(d,ang,w,h,lim)=>{if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-data.fill(0);data.set(d.P.subarray(0,d.n*8),0);const tx=d.text;if(tx)data.set(tx.segs,320);
-gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,1,0,gl.RGBA,gl.FLOAT,data);gl.uniform1i(U.T,0);
-const half=Math.max(d.zTop*.55,d.xr*1.05,d.yr*1.05);const Dist=half*3.7;
-gl.uniform1i(U.NP,d.n);gl.uniform1i(U.NS,tx?tx.n:0);gl.uniform4f(U.TX,tx?tx.R:0,tx?tx.depth:0,tx?tx.sw:0,tx?tx.v0:0);gl.uniform2f(U.R,w,h);gl.uniform1f(U.A,ang);gl.uniform1f(U.TZ,d.zTop/2);gl.uniform1f(U.D,Dist);gl.uniform1f(U.SL,Math.sin(lim*Math.PI/180));gl.uniform1f(U.BT,d.baseH);gl.uniform1f(U.K,d.K);gl.uniform1f(U.BR,Math.hypot(d.xr,d.yr,d.zTop/2)+3);
-gl.drawArrays(gl.TRIANGLES,0,6)}}
-const off=document.createElement('canvas');let thumb=null,bigR=null;
-try{thumb=renderer(off);bigR=renderer(document.getElementById('fBig'))}catch(e){thumb=null}
-const fGrid=document.getElementById('fGrid'),fCells=[];let fArch=[],fTried=0,fRej=0,fSel=-1,fLim=45,ang=0.5,busy=false;
-for(let i=0;i<16;i++){const c=document.createElement('canvas');c.tabIndex=0;c.setAttribute('aria-label','Head slot '+(i+1));c.addEventListener('click',()=>fPick(i));c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fPick(i)}});fGrid.appendChild(c);fCells.push(c)}
-let dialT=.3,plate='',printH=0;
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};const shapeAxis=()=>dialT<.4;
-function fSlot(g){const r=g.hw/g.hh,col=shapeAxis()?(r<.75?0:r<.9?1:r<1.05?2:3):g.en-1,row=3-Math.min(3,Math.floor(facePointy(g)/18));return row*4+col}
-function forPrint(e){const key=plate+'|'+printH;if(!e.fp||e.fpKey!==key){e.fp=plate.trim()||printH?headForPrint(e.g,plate,printH):{d:e.d,scale:1};e.fpKey=key}return e.fp}
-function shown(e){return forPrint(e).d}
-function fThumb(i){const c=fCells[i],w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr);if(!w||!h)return;c.width=w;c.height=h;const x=c.getContext('2d');x.clearRect(0,0,w,h);const e=fArch[i];if(!e||!thumb)return;thumb(e.d,0.5,w,h,fLim);x.drawImage(off,0,0)}
-function fStats(){document.getElementById('fTried').textContent=fTried.toLocaleString();document.getElementById('fRej').textContent=fRej.toLocaleString();document.getElementById('fKept').textContent=fArch.filter(Boolean).length}
-function fRenderAll(){fCells.forEach((c,i)=>{fThumb(i);c.classList.toggle('sel',i===fSel)});fStats()}
-const big=document.getElementById('fBig');
-function fDrawBig(){const e=fArch[fSel];const w=Math.round(big.clientWidth*Math.min(dpr,1.5)),h=Math.round(big.clientHeight*Math.min(dpr,1.5));if(!e||!bigR){if(bigR&&w&&h)bigR({P:new Float32Array(320),n:0,zTop:10,xr:5,yr:5,baseH:0,K:1},0,w,h,fLim);return}bigR(shown(e),ang,w,h,fLim)}
-function fDetail(){const e=fArch[fSel],t=document.getElementById('fTitle'),sp=document.getElementById('fSpec'),hint=document.getElementById('fHint');document.getElementById('fOut').hidden=true;fDrawBig();
-if(!thumb){t.textContent='3D view unavailable';hint.textContent='This browser has WebGL switched off, so the heads cannot be drawn.';return}
-if(!e){t.textContent=fSel<0?'Nothing selected':'Empty slot';sp.innerHTML='';hint.textContent=fSel<0?'Tap Breed a few times, then tap any filled square.':'Nothing printable has landed here yet. Keep breeding or evolving.';return}
-const g=e.g;t.textContent='Head '+(fSel+1);const horns=g.hn>0&&g.hL>3?g.hn+' × '+Math.round(g.hL)+' mm':'None';const nose=g.nL>3?Math.round(g.nL)+' mm, '+(g.nz<-.3?'drooping':g.nz>.1?'upturned':'level'):'None';
-const rows=[['Eyes',g.en+(g.bu>.5?' bulging':' sunken')],['Horns',horns],['Snout',nose],['Ears',g.eS>2?Math.round(g.eS*1.4)+' mm':'None'],['Print height',printH?printH+' mm (bred at '+Math.round(shown(e).zTop)+' mm)':Math.round(shown(e).zTop)+' mm, as bred'],['Name plate',plate.trim()?plate.trim()+', letters '+(shown(e).text.letterMm*(printH?1:1/forPrint(e).scale)).toFixed(1)+' mm'+(shown(e).text.tooSmall?' (may not read)':''):'None'],['Overhang share',(e.of*100).toFixed(1)+'% (max 1.5%)'],['Supports','None needed']];
-sp.innerHTML=rows.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('');hint.textContent='Weirdness '+faceWeird(g).toFixed(1)+' (dial aims for '+target().toFixed(1)+'). Drag the render to turn it.'}
-function fPick(i){fSel=i;fRenderAll();fDetail()}
-const target=()=>1.3+dialT*11;const fit=g=>-Math.abs(faceWeird(g)-target());
-function fOffer(g){fTried++;const d=buildFace(g),s=sampleOverhang(d),of=overFrac(s,fLim);if(of>TOL){fRej++;return}const id=fSlot(g);if(!fArch[id]||fit(g)>fit(fArch[id].g))fArch[id]={g,d,s,of}}
-function fRun(evolve){if(busy)return;busy=true;const btn=document.getElementById(evolve?'fEvo':'fGo'),label=btn.textContent;let done=0;const total=150;
-const step=()=>{const pool=fArch.filter(Boolean);for(let k=0;k<10&&done<total;k++,done++)fOffer(evolve&&pool.length?mutateFace(pool[Math.floor(Math.random()*pool.length)].g):randomFace(dialT));btn.textContent=done+' / '+total;fStats();
-if(done<total)setTimeout(step,0);else{btn.textContent=label;busy=false;fRenderAll();if(fSel>=0)fDetail()}};step()}
-document.getElementById('fGo').addEventListener('click',()=>fRun(false));
-document.getElementById('fEvo').addEventListener('click',()=>fRun(true));
-document.getElementById('fReset').addEventListener('click',()=>{if(busy)return;fArch=[];fTried=0;fRej=0;fSel=-1;fRenderAll();fDetail()});
-const dialEl=document.getElementById('fDial'),dialOut=document.getElementById('fDialOut');const dialWord=v=>v<15?'Normal':v<40?'Odd':v<70?'Strange':'Unhinged';
-dialEl.addEventListener('input',()=>{const before=shapeAxis();dialT=dialEl.value/100;dialOut.textContent=dialWord(+dialEl.value);
-if(before!==shapeAxis()){const all=fArch.filter(Boolean);fArch=[];for(const e of all){const id=fSlot(e.g);if(!fArch[id]||fit(e.g)>fit(fArch[id].g))fArch[id]=e}fSel=-1;document.getElementById('fAxX').textContent=shapeAxis()?'wider heads →':'more eyes →';fRenderAll()}
-if(fSel>=0)fDetail()});
-const nameEl=document.getElementById('fName');nameEl.addEventListener('input',()=>{const v=cleanName(nameEl.value);if(nameEl.value!==v)nameEl.value=v;plate=v;store.set('uao.plate',v);if(fSel>=0&&fArch[fSel])fDetail()});
-const sizeEl=document.getElementById('fSize'),sizeOut=document.getElementById('fSizeOut'),bredBtn=document.getElementById('fBred');
-const setSize=v=>{printH=v;sizeOut.textContent=v?v+' mm':'As bred';if(v)sizeEl.value=v;bredBtn.hidden=!v;store.set('uao.height',String(v));if(fSel>=0&&fArch[fSel])fDetail()};
-sizeEl.addEventListener('input',()=>setSize(+sizeEl.value));bredBtn.addEventListener('click',()=>setSize(0));
-{const p0=cleanName(store.get('uao.plate')||'');if(p0){plate=p0;nameEl.value=p0}const h0=+(store.get('uao.height')||0);if(h0>=25&&h0<=150)setSize(h0)}
-const fLimEl=document.getElementById('fLim'),fLimOut=document.getElementById('fLimOut');
-fLimEl.addEventListener('input',()=>{fLim=+fLimEl.value;fLimOut.textContent=fLim+'°';fArch=fArch.map(e=>{if(!e)return e;e.of=overFrac(e.s,fLim);return e.of<=TOL?e:undefined});fRenderAll();if(fSel>=0)fDetail()});
-document.getElementById('fCopy').addEventListener('click',()=>{const e=fArch[fSel],out=document.getElementById('fOut');if(!e){document.getElementById('fHint').textContent='Select a head first.';return}const o={};for(const [n] of GENES)o[n]=+e.g[n].toFixed(3);const txt='UAO-HEAD-1 '+JSON.stringify(o);out.value=txt;out.hidden=false;out.select();
-try{navigator.clipboard.writeText(txt).then(()=>{document.getElementById('fHint').textContent='Genome copied. Paste it to Claude to turn it into an STL.'},()=>{document.getElementById('fHint').textContent='Copy blocked here. Select the text below and copy it by hand.'})}catch(err){document.getElementById('fHint').textContent='Copy blocked here. Select the text below and copy it by hand.'}});
-document.getElementById('fStl').addEventListener('click',async()=>{const e=fArch[fSel],btn=document.getElementById('fStl'),hint=document.getElementById('fHint');if(!e){hint.textContent='Select a head first.';return}if(btn.dataset.busy)return;btn.dataset.busy='1';const label=btn.textContent;
-try{const fp=forPrint(e);const m=await meshFaceClean(fp.d,cellFor(fp.scale,!!fp.d.text),(f)=>{btn.textContent='Meshing '+Math.round(f*100)+'%'},()=>new Promise(r=>setTimeout(r,0)));if(printH)scaleToHeight(m,printH);else dropToBed(m);const st=meshStats(m);const blob=new Blob([toBinarySTL(m,'head '+(fSel+1))],{type:'model/stl'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='odd-head-'+(fSel+1)+(plate.trim()?'-'+plate.trim().replace(/[^A-Z0-9]+/g,'-'):'')+'-'+Math.round(st.size[2])+'mm.stl';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-hint.textContent='STL ready ('+(printH?'scaled to '+printH+' mm':'as bred')+'): '+st.triangles.toLocaleString()+' triangles, '+st.size.map(v=>Math.round(v)).join(' × ')+' mm, '+(st.volume/1000).toFixed(1)+' cm³, '+(m.badEdges?m.badEdges+' pinch edges (the slicer should cope)':'watertight')+'.'}
-catch(err){hint.textContent='Meshing failed: '+err.message}finally{btn.textContent=label;delete btn.dataset.busy}});
-let spin=!reduce,dragX=null,last=0;const fig=document.getElementById('fFig');
-fig.addEventListener('pointerdown',e=>{dragX=e.clientX;spin=false;fig.setPointerCapture(e.pointerId)});
-fig.addEventListener('pointermove',e=>{if(dragX===null)return;ang+=(e.clientX-dragX)*0.012;dragX=e.clientX;if(fSel>=0&&fArch[fSel])fDrawBig()});
-fig.addEventListener('pointerup',()=>{dragX=null});fig.addEventListener('pointercancel',()=>{dragX=null});
-const tick=t=>{if(spin&&fSel>=0&&fArch[fSel]&&t-last>70){ang+=0.05;fDrawBig();last=t}requestAnimationFrame(tick)};requestAnimationFrame(tick);
+const $=i=>document.getElementById(i),{TRAITS,KEYS,PLANS}=Core,SLOTS=16,dpr=Math.min(devicePixelRatio||1,2),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const flat=()=>Object.fromEntries(KEYS.map(k=>[k,0]));
+/* ---- State ---- */
+let S={base:flat(),baseName:'',baseSeed:7,wild:70,lim:45,zero:true,plan:'',H:80,heads:[],sel:0,mine:null,run:null};
+const KEY='odd-heads-1';
+const okHead=h=>h&&h.t&&KEYS.every(k=>Number.isFinite(h.t[k]))&&typeof h.name==='string';
+const restore=d=>{if(d&&d.base&&KEYS.every(k=>Number.isFinite(d.base[k]))&&Array.isArray(d.heads)&&d.heads.every(okHead)&&(!d.mine||okHead(d.mine)))S={...S,...d}};
+try{restore(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+let saveT;const keep=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},300)};
+const cur=()=>S.sel<0?S.mine:S.heads[S.sel];
 
-const grid=document.getElementById('grid'),vbig=document.getElementById('big');
-const cells=[];let archive=[],tried=0,rej=0,sel=-1,lim=45;
-for(let i=0;i<N*N;i++){const c=document.createElement('canvas');c.tabIndex=0;c.setAttribute('aria-label','Vase slot '+(i+1));c.addEventListener('click',()=>pick(i));c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(i)}});grid.appendChild(c);cells.push(c)}
-const rnd=rndF,clamp=clampF;
-function make(){return{k:Math.floor(rnd(2,12)),a:rnd(0,0.45),tw:rnd(-3,3),b:rnd(0,0.5),c:rnd(0.5,3),R:rnd(18,35),H:rnd(30,80)}}
-function mutate(p){const g={...p};const j=s=>rnd(-s,s);g.k=clamp(Math.round(g.k+j(1.5)),2,11);g.a=clamp(g.a+j(0.08),0,0.6);g.tw=clamp(g.tw+j(0.6),-3,3);g.b=clamp(g.b+j(0.1),0,0.6);g.c=clamp(g.c+j(0.4),0.3,4);g.R=clamp(g.R+j(3),15,40);g.H=clamp(g.H+j(8),25,100);return g}
-function r(g,t,z){return g.R*(1+g.a*Math.sin(g.k*t+g.tw*z*Math.PI))*(1+g.b*Math.sin(g.c*z*Math.PI))}
-function overhang(g){let m=0;const L=60,dz=g.H/L;for(let j=1;j<=L;j++){const z0=(j-1)/L,z1=j/L;for(let i=0;i<48;i++){const t=i/48*2*Math.PI;const a=Math.atan2(r(g,t,z1)-r(g,t,z0),dz)*180/Math.PI;if(a>m)m=a}}return m}
-function weird(g){return g.a*2+g.b*2+Math.abs(g.tw)*0.3}
-function slot(g){const cx=Math.min(N-1,Math.floor((g.k-2)/10*N));const cy=N-1-Math.min(N-1,Math.floor(Math.abs(g.tw)/3*N));return cy*N+cx}
-function draw(cv,g,detail){const w=cv.clientWidth,h=cv.clientHeight;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);if(!g)return;const s=Math.min(w/(2*1.9*40),h/(1.4*100+40));const cx=w/2,base=h*0.86;const L=detail?48:20;x.lineWidth=detail?1.1:0.8;for(let j=0;j<=L;j++){const z=j/L;x.beginPath();for(let i=0;i<=90;i++){const t=i/90*2*Math.PI;const rr=r(g,t,z)*s;const px=cx+rr*Math.cos(t),py=base-z*g.H*s*1.4+rr*Math.sin(t)*0.35;i?x.lineTo(px,py):x.moveTo(px,py)}x.strokeStyle='hsla(17,100%,'+(42+z*18)+'%,0.78)';x.stroke()}}
-function render(){cells.forEach((c,i)=>{draw(c,archive[i],false);c.classList.toggle('sel',i===sel)});document.getElementById('sTried').textContent=tried.toLocaleString();document.getElementById('sRej').textContent=rej.toLocaleString();document.getElementById('sKept').textContent=archive.filter(Boolean).length}
-function pick(i){sel=i;render();showDetail()}
-function showDetail(){const g=archive[sel],sp=document.getElementById('spec'),t=document.getElementById('dTitle'),hint=document.getElementById('dHint');draw(vbig,g,true);if(!g){t.textContent=sel<0?'Nothing selected':'Empty slot';sp.innerHTML='';hint.textContent=sel<0?'Tap Generate a few times, then tap any filled square.':'Nothing printable has landed here yet. Keep generating or evolving.';return}t.textContent='Vase '+(sel+1);const rows=[['Lobes',g.k],['Lobe depth',Math.round(g.a*100)+'%'],['Twist',g.tw.toFixed(1)+' half-turns'],['Bulge',Math.round(g.b*100)+'%'],['Base radius',Math.round(g.R)+' mm'],['Height',Math.round(g.H)+' mm'],['Worst overhang',Math.round(g.ov)+'° (limit '+lim+'°)'],['Supports','None, single wall']];sp.innerHTML=rows.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('');hint.textContent='Weirdness score '+weird(g).toFixed(2)+'. Higher scores replace lower ones in the same slot.'}
-function offer(g){tried++;const ov=overhang(g);if(ov>lim){rej++;return}g.ov=ov;const id=slot(g);if(!archive[id]||weird(g)>weird(archive[id]))archive[id]=g}
-function run(evolve){const pool=archive.filter(Boolean);for(let n=0;n<500;n++){offer(evolve&&pool.length?mutate(pool[Math.floor(Math.random()*pool.length)]):make())}render();if(sel>=0)showDetail()}
-document.getElementById('go').addEventListener('click',()=>run(false));
-document.getElementById('evo').addEventListener('click',()=>run(true));
-document.getElementById('reset').addEventListener('click',()=>{archive=[];tried=0;rej=0;sel=-1;render();showDetail()});
-const limEl=document.getElementById('lim'),limOut=document.getElementById('limOut');
-limEl.addEventListener('input',()=>{lim=+limEl.value;limOut.textContent=lim+'°';archive=archive.map(g=>g&&g.ov<=lim?g:undefined);render();if(sel>=0)showDetail()});
-const ro=new ResizeObserver(()=>{fRenderAll();fDetail();render();if(sel>=0)showDetail();else draw(vbig,null)});ro.observe(fGrid);ro.observe(grid);
+/* ---- Workers: one breeds, one carves ---- */
+const src=URL.createObjectURL(new Blob([core.toString()+`;const C=core();onmessage=({data:q})=>{try{if(q.cmd==='litter')postMessage({id:q.id,out:C.litter(q,p=>postMessage({id:q.id,progress:p}))});else{const m=C.headMesh(q.t,q.seed,q.lim,q.cell,q.maxN);postMessage({id:q.id,out:m},[m.P.buffer,m.N.buffer,m.I.buffer,m.A.buffer])}}catch(e){postMessage({id:q.id,error:String(e)})}}`],{type:'text/javascript'}));
+function hire(){const w=new Worker(src),wait=new Map();let n=0;w.onmessage=({data:d})=>{const j=wait.get(d.id);if(!j)return;if(d.progress){j.tick&&j.tick(d.progress);return}wait.delete(d.id);d.error?j.no(new Error(d.error)):j.ok(d.out)};w.onerror=e=>{for(const j of wait.values())j.no(e);wait.clear()};
+return(q,tick)=>new Promise((ok,no)=>{const id=++n;wait.set(id,{ok,no,tick});w.postMessage({...q,id})})}
+const breeder=hire(),thumber=hire(),carver=hire();
+const order=(h,cell,maxN)=>({cmd:'mesh',t:h.t,seed:h.seed,lim:S.lim,cell,maxN});
+
+/* ---- Renderer: draws the real mesh, so the picture is the download ---- */
+function stage(cv){const gl=cv.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true,premultipliedAlpha:false});if(!gl||!gl.getExtension('OES_element_index_uint'))return null;
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},p=gl.createProgram();
+gl.attachShader(p,sh(gl.VERTEX_SHADER,`attribute vec3 P,N;attribute float A;uniform vec4 T;uniform vec4 V;uniform vec2 F;varying vec3 n,w;varying float a;
+void main(){vec3 q=P*T.x+vec3(0,0,T.y);w=q;n=N;a=A;q.z-=V.z;float c=cos(V.x),s=sin(V.x);vec3 r=vec3(-(q.x*c-q.y*s),q.z,q.x*s+q.y*c);float e=.13;r=vec3(r.x,r.y*cos(e)-r.z*sin(e),r.y*sin(e)+r.z*cos(e));float d=V.y-r.z;gl_Position=vec4(r.x*F.x,r.y*F.y,(d-V.y)*.9/V.w*d/2.,d);}`));
+gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 n,w;varying float a;uniform float C,G,Y;
+void main(){vec3 m=normalize(n);float c=cos(Y),s=sin(Y);vec3 v=vec3(-(m.x*c-m.y*s),m.z,m.x*s+m.y*c);float k=max(dot(v,normalize(vec3(-.55,.65,.6))),0.),f=max(dot(v,normalize(vec3(.8,.1,.35))),0.),r=pow(1.-abs(v.z),3.);
+vec3 b=vec3(1.,.36,.12);if(G>.5&&a>.5)b=vec3(.16,.62,.78);vec3 o=b*(.2+.12*v.y+.78*k+.2*f)+r*.16*b+pow(max(dot(v,normalize(vec3(-.3,.4,.9))),0.),40.)*.22;gl_FragColor=vec4(min(o,1.),1.);}`));
+gl.linkProgram(p);gl.useProgram(p);gl.enable(gl.DEPTH_TEST);const U={},L={};for(const u of'T V F C G Y'.split(' '))U[u]=gl.getUniformLocation(p,u);for(const a of['P','N','A'])L[a]=gl.getAttribLocation(p,a);
+const B={};for(const b of['P','N','A','I','Q','M'])B[b]=gl.createBuffer();let ni=0,nq=0;
+const up=(b,d,t=gl.ARRAY_BUFFER)=>{gl.bindBuffer(t,B[b]);gl.bufferData(t,d,gl.DYNAMIC_DRAW)};
+return{head(m){up('P',m.P);up('N',m.N);up('A',m.A);up('I',m.I,gl.ELEMENT_ARRAY_BUFFER);ni=m.I.length},
+plate(q){const T=q.T,M=new Float32Array(T.length);for(let i=0;i<T.length;i+=9){const a=[T[i+3]-T[i],T[i+4]-T[i+1],T[i+5]-T[i+2]],b=[T[i+6]-T[i],T[i+7]-T[i+1],T[i+8]-T[i+2]],n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],l=Math.hypot(...n)||1;for(let k=0;k<9;k++)M[i+k]=n[k%3]/l}up('Q',T);up('M',M);nq=T.length/3},
+draw(q,rad,w,h,yaw,aid){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const half=Math.max(q.H*.6,rad*.42+q.H*.42,rad*1.12*Math.min(1.6,h/w)),D=half*5,z=D/half*.94;
+ gl.uniform4f(U.V,yaw,D,q.H/2,Math.max(rad,q.H)*2);gl.uniform2f(U.F,z*h/w,z);gl.uniform1f(U.G,aid?1:0);gl.uniform1f(U.Y,yaw);
+ const at=(l,b,n)=>{gl.bindBuffer(gl.ARRAY_BUFFER,B[b]);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,0,0)};
+ gl.uniform4f(U.T,q.s,q.Hp,0,0);at(L.P,'P',3);at(L.N,'N',3);at(L.A,'A',1);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,B.I);gl.drawElements(gl.TRIANGLES,ni,gl.UNSIGNED_INT,0);
+ gl.uniform4f(U.T,1,0,0,0);at(L.P,'Q',3);at(L.N,'M',3);gl.disableVertexAttribArray(L.A);gl.vertexAttrib1f(L.A,0);gl.drawArrays(gl.TRIANGLES,0,nq)}}}
+const small=document.createElement('canvas'),tiny=stage(small),main=stage($('big'));
+const reach=(m,q)=>Math.max(m.r*q.s,Math.hypot(q.hx,Math.max(q.fy,-q.by)));
+
+/* ---- Big view ---- */
+let mesh=null,plate=null,yaw=.5,spin=!reduce,drag=null,job=0,fineT,busyMesh=false,again=false;
+function paint(){if(!main||!mesh)return;const c=$('big'),w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr);if(w&&h)main.draw(plate,reach(mesh,plate),w,h,yaw,$('aid').checked)}
+function dress(){const h=cur();if(!h||!mesh)return;plate=Plate.make(h.name,S.H,mesh,S.lim);main&&main.plate(plate);
+ $('facts').textContent=`${Math.round(Math.max(plate.hx*2,mesh.r*plate.s*2))} mm at its widest. Letters are ${plate.h.toFixed(1)} mm tall with ${plate.stroke.toFixed(1)} mm strokes. ${mesh.added<.001?'Nothing had to be added for printing.':(mesh.added*100).toFixed(1)+'% of its flesh was added so it prints without supports.'}`;paint()}
+async function show(quick){const h=cur();if(!h)return;if(busyMesh){again=true;return}busyMesh=true;clearTimeout(fineT);const id=++job;
+ try{const m=await carver(order(h,quick?1.5:.7,quick?52:130));if(h===cur()||quick){mesh=m;main&&main.head(m);dress()}}catch(e){$('note').textContent='That head would not grow. Try another.'}
+ busyMesh=false;if(again){again=false;show(true)}else if(quick)fineT=setTimeout(()=>show(false),220)}
+
+/* ---- Litter grid ---- */
+const pinIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>',cells=[];
+for(let i=0;i<SLOTS;i++){const d=document.createElement('div');d.className='cell';d.innerHTML='<button class="pick"><canvas></canvas><span></span></button><button class="pin" aria-pressed="false">'+pinIcon+'</button>';$('cells').append(d);
+ const[p,s]=d.children;p.onclick=()=>{if(S.heads[i]){S.sel=i;view()}};s.onclick=()=>{const h=S.heads[i];if(h){h.pin=!h.pin;labels();keep()}};cells.push({d,p,s,c:p.firstChild,n:p.lastChild})}
+function labels(){cells.forEach((e,i)=>{const h=S.heads[i];e.d.classList.toggle('sel',i===S.sel);e.n.textContent=h?h.name||'No name':'\u00a0';e.p.disabled=!h;e.s.hidden=!h;e.s.setAttribute('aria-pressed',!!(h&&h.pin));e.s.setAttribute('aria-label',(h&&h.pin?'Unpin ':'Pin ')+(h?h.name:''));e.p.title=h?h.plan||'Sculpted':''})}
+let batch=0;async function thumbs(){const b=++batch;for(let i=0;i<SLOTS;i++){const e=cells[i],h=S.heads[i],w=Math.round(e.c.clientWidth*dpr),t=Math.round(e.c.clientHeight*dpr);if(!w)continue;
+ if(!h||!tiny){e.c.width=w;e.c.height=t;continue}let m;try{m=await thumber(order(h,1.4,50))}catch(x){continue}if(b!==batch)return;const q=Plate.make('',72,m,S.lim);tiny.head(m);tiny.plate(q);tiny.draw(q,m.r*q.s,w,t,.5,false);e.c.width=w;e.c.height=t;e.c.getContext('2d').drawImage(small,0,0)}}
+
+/* ---- Genes ---- */
+$('groups').innerHTML=[...new Set(TRAITS.map(t=>t[2]))].map(g=>`<section><h3>${g}</h3>${TRAITS.filter(t=>t[2]===g).map(t=>`<label class="gene"><span>${t[1]}</span><input type="range" id="g-${t[0]}" min="-100" max="100"><output id="o-${t[0]}"></output></label>`).join('')}</section>`).join('');
+function dials(){const h=cur(),t=h?h.t:S.base;for(const k of KEYS){const v=Math.round(t[k]*100);$('g-'+k).value=v;$('o-'+k).textContent=(v>0?'+':v<0?'−':'')+Math.abs(v)}
+ $('from').innerHTML='Next litter breeds from <b></b>';$('from').lastChild.textContent=S.baseName||'an ordinary face'}
+for(const k of KEYS)$('g-'+k).addEventListener('input',e=>{const h=cur();if(S.sel>=0||!S.mine){S.mine={t:{...(h?h.t:S.base)},seed:h?h.seed:S.baseSeed,name:h?h.name:Names(S.base,''),plan:h?h.plan:''};S.sel=-1;labels()}
+ const t={...S.mine.t};t[k]=e.target.value/100;if(S.zero)Core.balance(t,k);S.mine={...S.mine,t};S.base={...t};S.baseName=S.mine.name;S.baseSeed=S.mine.seed;dials();show(true);keep()});
+function view(){const h=cur();labels();dials();if(h)$('name').value=h.name;$('note').textContent='';show(true);keep()}
+
+/* ---- Breeding ---- */
+let busy=false;const tally=(n,p,k)=>{$('tally').innerHTML=`<b>${n}</b> invented, <b>${p.fixed}</b> reshaped so they print, <b>${p.binned}</b> binned for needing too much${k?`. The <b>${k}</b> least alike are below.`:''}`};
+async function run(evolve){if(busy)return;busy=true;for(const b of['breed','evolve','reset'])$(b).disabled=true;const btn=$(evolve?'evolve':'breed'),was=btn.textContent;
+ const pins=S.heads.filter(h=>h&&h.pin),pool=evolve?(pins.length?pins:S.sel>=0&&cur()?[cur()]:S.sel<0&&S.mine?[S.mine]:S.heads):null;
+ try{const out=await breeder({cmd:'litter',seed:Math.floor(Math.random()*2**31),count:150,base:S.base,plan:S.plan,wild:S.wild/100,lim:S.lim,zero:S.zero,parents:pool,pinned:pins,slots:SLOTS-pins.length},p=>{btn.textContent=p.done+' / 150';tally(p.done,p)});
+  const old=cur();S.heads=[...pins,...out.keep.map(h=>({...h,name:Names(h.t,h.plan)}))];const at=S.heads.indexOf(old);S.sel=at>=0?at:0;S.run={fixed:out.fixed,binned:out.binned};tally(150,out,S.heads.length);view();thumbs()}
+ catch(e){$('tally').textContent='Breeding failed: '+e.message}
+ btn.textContent=was;busy=false;for(const b of['breed','evolve','reset'])$(b).disabled=false}
+$('breed').onclick=()=>run(false);$('evolve').onclick=()=>run(true);
+$('reset').onclick=()=>{S.base=flat();S.baseName='';S.heads=[];S.mine=null;S.sel=0;run(false)};
+$('ancestor').onclick=()=>{const h=cur();if(!h)return;S.base={...h.t};S.baseName=h.name;S.baseSeed=h.seed;dials();keep();$('note').textContent=''};
+$('level').onclick=()=>{S.base=flat();S.baseName='';S.mine={t:flat(),seed:7,name:Names(S.base,''),plan:'Townsfolk'};S.sel=-1;view()};
+
+/* ---- Controls ---- */
+for(const p in PLANS)$('plan').append(new Option(p,p));
+const mood=v=>v<8?'Clones':v<30?'Mild':v<55?'Odd':v<80?'Wild':'Feral';
+function controls(){$('plan').value=S.plan;$('wild').value=S.wild;$('wildOut').textContent=mood(S.wild);$('lim').value=S.lim;$('limOut').textContent=S.lim+'°';$('zero').checked=S.zero;$('tall').value=S.H;$('tallOut').textContent=S.H+' mm'}
+$('plan').onchange=e=>{S.plan=e.target.value;keep()};$('zero').onchange=e=>{S.zero=e.target.checked;keep()};
+$('wild').oninput=e=>{S.wild=+e.target.value;controls();keep()};
+$('lim').oninput=e=>{S.lim=+e.target.value;controls();show(true);keep()};$('lim').onchange=thumbs;
+$('tall').oninput=e=>{S.H=+e.target.value;controls();dress();keep()};
+const setName=n=>{const h=cur();if(!h)return;h.name=n;if(S.sel<0)S.baseName=n;labels();dress();keep()};
+$('name').oninput=e=>setName(Plate.clean(e.target.value));$('name').onblur=()=>{const h=cur();if(h)$('name').value=h.name};
+$('rename').onclick=()=>{const h=cur();if(h){const n=Names(h.t,h.plan);$('name').value=n;setName(n)}};
+$('aid').onchange=paint;
+const fig=$('fig');fig.addEventListener('pointerdown',e=>{drag=e.clientX;spin=false;fig.setPointerCapture(e.pointerId)});fig.addEventListener('pointermove',e=>{if(drag===null)return;yaw+=(e.clientX-drag)*.011;drag=e.clientX;paint()});for(const t of['pointerup','pointercancel'])fig.addEventListener(t,()=>drag=null);
+let last=0;const tick=t=>{if(spin&&mesh&&t-last>40){yaw=.15+Math.sin(t/2600)*.75;last=t;paint()}requestAnimationFrame(tick)};requestAnimationFrame(tick);
+
+/* ---- In and out ---- */
+/* On claude.ai the page must ask for downloads; anywhere else a plain link does it. */
+const plain={save:({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return Promise.resolve()}};
+let dl=window.claude?null:plain;if(window.claude&&claude.use)claude.use('downloads').then(d=>dl=d,()=>{});
+async function build(){const h=cur(),rough=Plate.make(h.name,S.H,mesh,S.lim),m=await carver(order(h,.4/rough.s,240));return Plate.stl(Plate.make(h.name,S.H,m,S.lim),m)}
+window.oddHeads={build,run,get state(){return S}};
+$('save').onclick=async()=>{const h=cur(),b=$('save');if(!h||!mesh)return;if(!dl){$('note').textContent='Downloads are not available in this view. Open the page on claude.ai in a browser.';return}
+ b.disabled=true;b.textContent='Carving…';$('note').textContent='';try{const f=await build();await dl.save({filename:(h.name||'odd-head').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+S.H+'mm.stl',data:new Blob([f])});$('note').textContent='Saved.'}
+ catch(e){$('note').textContent=e.code==='declined'?'Download cancelled.':'The download did not go through ('+(e.code||e.message)+'). Try again.'}b.disabled=false;b.textContent='Download STL'};
+$('copy').onclick=async()=>{const h=cur();if(!h)return;const x='ODD-HEAD-2 '+JSON.stringify({name:h.name,seed:h.seed,plan:h.plan,t:Object.fromEntries(KEYS.map(k=>[k,+h.t[k].toFixed(3)]))});try{await navigator.clipboard.writeText(x);$('note').textContent='Genome copied.'}catch(e){$('genomeBox').hidden=false;$('genome').value=x;$('genome').select();$('note').textContent='Copying is blocked here. Copy the selected text by hand.'}};
+$('paste').onclick=()=>{$('genomeBox').hidden=!$('genomeBox').hidden;if(!$('genomeBox').hidden){$('genome').value='';$('genome').focus()}};
+$('load').onclick=()=>{try{const x=$('genome').value,o=JSON.parse(x.slice(x.indexOf('{'))),t=flat();if(!o.t)throw 0;for(const k of KEYS)if(Number.isFinite(o.t[k]))t[k]=Math.max(-1,Math.min(1,o.t[k]));S.mine={t,seed:Math.floor(+o.seed)||1,name:Plate.clean(String(o.name||'')).slice(0,24),plan:PLANS[o.plan]?o.plan:''};S.sel=-1;S.base={...t};S.baseName=S.mine.name;$('genomeBox').hidden=true;view()}catch(e){$('note').textContent='That is not an ODD-HEAD-2 genome. Heads copied from the older page use different genes.'}};
+
+let wide=0;const eye=new ResizeObserver(()=>{paint();const w=$('cells').clientWidth;if(Math.abs(w-wide)>8){wide=w;thumbs()}});eye.observe($('fig'));eye.observe($('cells'));
+const hot=window.claude&&claude.hot;hot&&hot.snapshot&&hot.snapshot(()=>JSON.parse(JSON.stringify(S)));
+const start=d=>{restore(d);controls();if(!main)$('note').textContent='This browser has WebGL switched off, so heads cannot be drawn.';if(S.heads.length){if(S.run)tally(150,S.run,S.heads.length);if(!cur())S.sel=0;view();thumbs()}else{dials();run(false)}};
+hot&&hot.ready?hot.ready(start):start(hot&&hot.data);
 }

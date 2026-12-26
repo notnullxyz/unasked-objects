@@ -1,31 +1,31 @@
 // Turn a copied head genome into a binary STL.
-// Usage: node tools/genome-to-stl.js '<UAO-HEAD-1 {...}>'|--random out.stl [--height=80] [--name=BOB] [--cell=0.5] [--weird=0.3]
+// Usage: node tools/genome-to-stl.js '<ODD-HEAD-2 {...}>'|--random out.stl [--height=80] [--name=BOB] [--cell=0.4] [--wild=0.7] [--limit=45]
 const fs = require('fs');
-const H = require('../src/sdf-heads.js');
-const M = require('../src/mesh.js');
+const { Core, Plate, Names } = require('../src/plate.js');
 
-const args = process.argv.slice(2), flags = {}, pos = [];
-for (const a of args) {
+const flags = {}, pos = [];
+for (const a of process.argv.slice(2)) {
   const m = a.match(/^--(\w+)=(.*)$/);
   if (m) flags[m[1]] = m[2]; else pos.push(a);
 }
 const [src, out = 'head.stl'] = pos;
 if (!src) {
-  console.error("usage: node tools/genome-to-stl.js '<genome>'|--random out.stl [--height=mm] [--name=TEXT] [--cell=mm] [--weird=0..1]");
+  console.error("usage: node tools/genome-to-stl.js '<genome>'|--random out.stl [--height=mm] [--name=TEXT] [--cell=mm] [--wild=0..1] [--limit=deg]");
   process.exit(1);
 }
-const g = src === '--random' ? H.randomFace(flags.weird !== undefined ? +flags.weird : 1) : M.parseGenome(src);
-const height = flags.height ? +flags.height : 0, name = flags.name || '';
-const { d, scale } = H.headForPrint(g, name, height);
-if (d.text && d.text.tooSmall) console.warn(`warning: name plate letters are only ${d.text.letterMm.toFixed(1)} mm tall at this size and may not read`);
-const cell = flags.cell ? +flags.cell : M.cellFor(scale, !!d.text);
-
-(async () => {
-  const t0 = Date.now();
-  const m = await M.meshFaceClean(d, cell);
-  if (height) M.scaleToHeight(m, height); else M.dropToBed(m);
-  fs.writeFileSync(out, Buffer.from(M.toBinarySTL(m, 'head')));
-  const s = M.meshStats(m);
-  console.log(`${out}: ${s.triangles} triangles, ${s.size.map(v => v.toFixed(1)).join(' x ')} mm, ` +
-    `${(s.volume / 1000).toFixed(1)} cm³ solid, ${m.badEdges ? m.badEdges + ' pinch edges' : 'watertight'}, cell ${cell.toFixed(2)} mm, ${Date.now() - t0} ms`);
-})();
+const flat = Object.fromEntries(Core.KEYS.map(k => [k, 0]));
+let h;
+if (src === '--random') {
+  const plans = Object.keys(Core.PLANS), plan = plans[Math.floor(Math.random() * plans.length)];
+  h = { plan, seed: Math.floor(Math.random() * 1e9), t: Core.child(flat, plan, +(flags.wild || 0.7), Math.random, true) };
+} else {
+  if (!src.startsWith('ODD-HEAD-2')) throw new Error('not an ODD-HEAD-2 genome (UAO-HEAD-1 genomes need v1.2)');
+  h = JSON.parse(src.slice(src.indexOf('{')));
+  h.t = { ...flat, ...h.t };
+}
+const H = +(flags.height || 80), lim = +(flags.limit || 45), cell = +(flags.cell || 0.4);
+const name = flags.name !== undefined ? flags.name : h.name || Names(h.t, h.plan);
+const rough = Plate.make(name, H, Core.headMesh(h.t, h.seed, lim, 1.5, 52), lim);
+const m = Core.headMesh(h.t, h.seed, lim, cell / rough.s, 240), p = Plate.make(name, H, m, lim);
+fs.writeFileSync(out, Buffer.from(Plate.stl(p, m)));
+console.log(`${out}: ${name}, ${p.T.length / 9 + m.I.length / 3} triangles, ${H} mm tall, letters ${p.h.toFixed(1)} mm with ${p.stroke.toFixed(1)} mm strokes`);
