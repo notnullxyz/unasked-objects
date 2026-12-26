@@ -135,6 +135,12 @@ let d=1e3;const P=g.P;for(let i=0;i<P.length;i++){const q=P[i];d=q.raw?blend(q,d
  if(i===g.nSkull-1&&g.wr>0&&d<6)d+=g.wr*.75*Math.sin(Z*1.25+Math.sin(x*.28)*1.7+Math.sin(y*.2))}
 return Math.max(d*.9,-1.2-Z)}
 
+/* A crease sharper than the grid comes out as a staircase. So round every crease to about one nozzle line
+   (0.45 mm) before meshing: small 1-2-1 blurs of the distance field, only near the skin. Flat areas don't move. */
+function soften(G,nx,ny,nz,cell,passes){const nxy=nx*ny,near=[];for(let k=1;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const o=i+j*nx+k*nxy;if(Math.abs(G[o])<2.6*cell)near.push(o)}
+const N=new Uint32Array(near),T=new Float32Array(N.length);
+for(let p=0;p<passes;p++)for(const s of[1,nx,nxy]){for(let q=0;q<N.length;q++){const o=N[q],m=G[o],lim=1.05*cell;T[q]=m*.5+.25*(clamp(G[o-s],m-lim,m+lim)+clamp(G[o+s],m-lim,m+lim))}for(let q=0;q<N.length;q++)G[N[q]]=T[q]}}
+
 /* Fill a grid, then the trick that makes everything printable:
    every solid point must lean on solid that sits below it and closer to the neck, at the limit angle.
    Looking up that slope from an empty point and meeting flesh means the point becomes flesh too. */
@@ -153,11 +159,12 @@ for(let k=1;k<nz-1;k++){const Z=lo[2]+k*cell;for(let j=0;j<ny;j++)for(let i=0;i<
  if(d>0&&Z>-1.2){const X=lo[0]+i*cell,Y=lo[1]+j*cell,rho=Math.hypot(X,Y),ux=rho>.4?X/rho*tan:0,uy=rho>.4?Y/rho*tan:0;let s=Math.max(.5,d/cell*cs*.8),best=0;
   while(k+s<nz-1){const e=at(i+ux*s,j+uy*s,k+s);if(e<d){d=e;best=s;if(d<-cell)break}if(e===9&&(i+ux*s<0||i+ux*s>nx||j+uy*s<0||j+uy*s>ny))break;s+=Math.max(.5,e/cell*cs*.8)}
   /* The march samples the slope in steps, which leaves ripples. Near the skin, home in on the true closest approach. */
-  if(best&&Math.abs(d)<1.6*cell){const f=v=>field(g,X+ux*v*cell,Y+uy*v*cell,Z+v*cell);let a=Math.max(0,best-1),b=best+1;for(let r=0;r<5;r++){const p=a+(b-a)*.382,q=a+(b-a)*.618;if(f(p)<f(q))b=q;else a=p}d=Math.min(F[o],f((a+b)/2))}
+  if(best&&Math.abs(d)<3.2*cell){const f=v=>field(g,X+ux*v*cell,Y+uy*v*cell,Z+v*cell);let a=Math.max(0,best-1),b=best+1;for(let r=0;r<5;r++){const p=a+(b-a)*.382,q=a+(b-a)*.618;if(f(p)<f(q))b=q;else a=p}d=Math.min(F[o],f((a+b)/2))}
   if(d<0)added++}
  if(d<0){solid++;cx+=lo[0]+i*cell;cy+=lo[1]+j*cell;cz+=Z}
- if(Math.abs(d)<.02*cell)d=d<0?-.02*cell:.02*cell;
  if(i===0||j===0||i===nx-1||j===ny-1)d=Math.max(d,.5*cell);G[o]=d}}
+soften(G,nx,ny,nz,cell,Math.max(1,Math.round((.45/cell)**2*1.6)));
+for(let o=0;o<G.length;o++)if(Math.abs(G[o])<.02*cell)G[o]=G[o]<0?-.02*cell:.02*cell;
 for(let o=0;o<nxy;o++){G[o]=Math.max(G[o],cell);G[o+(nz-1)*nxy]=Math.max(G[o+(nz-1)*nxy],cell)}
 return{F,G,n,lo,cell,added:added/Math.max(1,solid),vol:solid*cell**3,com:[cx/solid,cy/solid,cz/solid]}}
 
@@ -176,6 +183,9 @@ const P=new Float32Array(pos),I=new Uint32Array(idx),N=new Float32Array(P.length
  for(let q=0;q<I.length;q+=3)for(let e=0;e<3;e++){const a=I[q+e]*3,b=I[q+(e+1)%3]*3;S[a]+=P[b];S[a+1]+=P[b+1];S[a+2]+=P[b+2];K[a/3]++}
  const w=r%2?-.53:.5;for(let v=0;v<K.length;v++)if(P[v*3+2]>-1)for(let i=0;i<3;i++)P[v*3+i]+=w*(S[v*3+i]/K[v]-P[v*3+i])}}
 for(let q=0;q<I.length;q+=3){const a=I[q]*3,b=I[q+1]*3,d=I[q+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[d]-P[a],vy=P[d+1]-P[a+1],vz=P[d+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const v of[a,b,d]){N[v]+=x;N[v+1]+=y;N[v+2]+=z}}
+/* Shade from the smooth field, not from the triangles, whose slivers would show as speckle */
+{const g=(x,y,z)=>{const i=Math.min(nx-2,Math.max(0,x|0)),j=Math.min(ny-2,Math.max(0,y|0)),k=Math.min(nz-2,Math.max(0,z|0)),a=x-i,b=y-j,c=z-k,o=i+j*nx+k*nxy;return mix(mix(mix(G[o],G[o+1],a),mix(G[o+nx],G[o+nx+1],a),b),mix(mix(G[o+nxy],G[o+nxy+1],a),mix(G[o+nxy+nx],G[o+nxy+nx+1],a),b),c)};
+for(let v=0;v<P.length;v+=3){if(P[v+2]<0)continue;const x=(P[v]-lo[0])/cell,y=(P[v+1]-lo[1])/cell,z=(P[v+2]-lo[2])/cell,a=g(x+1,y,z)-g(x-1,y,z),b=g(x,y+1,z)-g(x,y-1,z),c=g(x,y,z+1)-g(x,y,z-1),l=Math.hypot(a,b,c),m=Math.hypot(N[v],N[v+1],N[v+2])||1;if(l>.4*cell&&(a*N[v]+b*N[v+1]+c*N[v+2])/l/m>.5){N[v]=a;N[v+1]=b;N[v+2]=c}}}
 let top=0,foot=[0,0,0,0],r=0;for(let v=0;v<P.length;v+=3){const l=Math.hypot(N[v],N[v+1],N[v+2])||1;N[v]/=l;N[v+1]/=l;N[v+2]/=l;top=Math.max(top,P[v+2]);r=Math.max(r,Math.hypot(P[v],P[v+1]));if(P[v+2]<cell){foot[0]=Math.min(foot[0],P[v]);foot[1]=Math.max(foot[1],P[v]);foot[2]=Math.min(foot[2],P[v+1]);foot[3]=Math.max(foot[3],P[v+1])}}
 return{P,N,I,A:new Float32Array(add),top,foot,r,added:c.added,com:c.com,vol:c.vol}}
 const headMesh=(t,seed,lim,cell,maxN=70)=>mesh(carve(t,seed,lim,cell,maxN));
