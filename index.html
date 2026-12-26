@@ -37,6 +37,9 @@ button{cursor:pointer}button:hover{border-color:var(--mute)}button:disabled{opac
 output{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 input[type=range]{accent-color:var(--pla);height:28px;margin:0;width:100%}
 input[type=checkbox]{accent-color:var(--pla);width:18px;height:18px;margin:0;flex:none}
+.line{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center;min-height:44px;font-size:15px;color:var(--mute)}
+.line button{min-height:44px;padding:0;border:0;background:none;color:var(--ink);text-decoration:underline;text-decoration-color:var(--pla);text-underline-offset:4px}
+.line label{display:flex;gap:8px;align-items:center;min-height:44px}
 .facts{color:var(--mute);font-size:15px;margin:12px 0 0}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
@@ -72,6 +75,7 @@ textarea{width:100%;font:16px/1.4 ui-monospace,monospace;margin:8px 0;border:1px
  <div class="fig" id="fig"><canvas id="big" role="img" aria-label="Render of the selected head. Drag to turn it."></canvas></div>
  <div class="controls">
  <div class="row"><label for="name">Name</label><input type="text" id="name" maxlength="24" autocomplete="off" spellcheck="false"><button id="rename">New name</button></div>
+ <div class="line" id="line"><span id="kinline"></span><label id="numWrap"><input type="checkbox" id="num"> <span></span></label></div>
  <div class="row"><label for="tall">Height</label><input type="range" id="tall" min="50" max="200" step="1"><output id="tallOut"></output></div>
  <div class="row"><button class="go" id="save">Download STL</button><span class="facts" id="facts" style="margin:0"></span></div>
  <p class="facts" id="note" role="status"></p>

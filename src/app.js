@@ -3,13 +3,17 @@ const $=i=>document.getElementById(i),{TRAITS,KEYS,PLANS}=Core,SLOTS=8,COUNT=60,
 const flat=()=>Object.fromEntries(KEYS.map(k=>[k,0]));
 const ABOUT={'Townsfolk':'Ordinary, more or less','Conehead':'Tall and pointed','Hammerhead':'Wide, with eyes at the ends','Star visitor':'Big skull, tiny chin','Brute':'All jaw, no neck','Shambler':'Hollow eyes, bad teeth','Snouter':'Long muzzle, pricked ears','Brainiac':'Brain on the outside','Sweepback':'Crest sweeping backwards','Crate':'Flat-topped and square','Beanpole':'Thin, with a long nose','Toad':'Low, broad and warty','Many-eyes':'Four eyes at the very least','Horned one':'Curling horns, big brow','Bogfolk':'Tentacle beard, droopy nose','Punk lizard':'Muzzle and mohawk'};
 
-/* ---- State. A head is {t: genes, born: genes at birth, seed, plan, name} ---- */
-let S={plan:'',wild:50,lim:45,zero:true,H:80,heads:[],prev:null,sel:0,tab:'Skull',said:''};
+/* ---- State. A head is {t: genes, born: genes at birth, seed, plan, name, line: its ancestors, founder first} ---- */
+let S={plan:'',wild:50,lim:45,zero:true,H:80,heads:[],prev:null,sel:0,num:true,tab:'Skull',said:''};
 const KEY='odd-heads-2',okT=t=>t&&KEYS.every(k=>Number.isFinite(t[k])),okHead=h=>h&&okT(h.t)&&okT(h.born)&&typeof h.name==='string';
 const restore=d=>{if(d&&Array.isArray(d.heads)&&d.heads.every(okHead))S={...S,...d}};
 try{restore(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-let saveT;const keep=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},300)};
+let saveT;const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},keep=()=>{clearTimeout(saveT);saveT=setTimeout(save,300)};addEventListener('pagehide',()=>{if(S.heads.length)save()});
 const cur=()=>S.heads[S.sel];
+const line=h=>Array.isArray(h.line)?h.line:[],gen=h=>line(h).length+1;
+const roman=n=>{let s='';for(const[v,r]of[[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=v){s+=r;n-=v}return s};
+const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+const plateName=h=>h.name&&S.num&&gen(h)>1?h.name+' '+roman(gen(h)):h.name;
 
 /* ---- Workers: one breeds, one draws small heads, one the big one ---- */
 const src=URL.createObjectURL(new Blob([core.toString()+`;const C=core();onmessage=({data:q})=>{try{if(q.cmd==='litter')postMessage({id:q.id,out:C.litter(q,p=>postMessage({id:q.id,progress:p}))});else{const m=C.headMesh(q.t,q.seed,q.lim,q.cell,q.maxN);postMessage({id:q.id,out:m},[m.P.buffer,m.N.buffer,m.I.buffer,m.A.buffer])}}catch(e){postMessage({id:q.id,error:String(e)})}}`],{type:'text/javascript'}));
@@ -42,7 +46,7 @@ const reach=(m,q)=>Math.max(m.r*q.s,Math.hypot(q.hx,Math.max(q.fy,-q.by)));
 /* ---- Big view: rough while things move, fine as soon as they stop ---- */
 let mesh=null,plate=null,yaw=.45,drag=null,fineT,carving=false,again=null;
 function paint(){if(!main||!mesh||!plate)return;const c=$('big'),w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr);if(w&&h)main.draw(plate,reach(mesh,plate),w,h,yaw,$('aid').checked)}
-function dress(){const h=cur();if(!h||!mesh)return;plate=Plate.make(h.name,S.H,mesh,S.lim);main&&main.plate(plate);$('facts').textContent=Math.round(Math.max(plate.hx*2,mesh.r*plate.s*2))+' mm at its widest';paint()}
+function dress(){const h=cur();if(!h||!mesh)return;plate=Plate.make(plateName(h),S.H,mesh,S.lim);main&&main.plate(plate);$('facts').textContent=Math.round(Math.max(plate.hx*2,mesh.r*plate.s*2))+' mm at its widest';paint()}
 async function show(rough=true){const h=cur();if(!h)return;clearTimeout(fineT);if(carving){again=rough;return}carving=true;
  try{const m=await carver(order(h,rough?1.3:.5,rough?60:180));if(h===cur()){mesh=m;main&&main.head(m);dress()}}catch(e){$('note').textContent='That head would not grow. Try another.'}
  carving=false;if(again!==null){const r=again;again=null;show(r)}else if(rough)fineT=setTimeout(()=>show(false),120)}
@@ -62,7 +66,12 @@ function sliders(){const h=cur();for(const b of $('tabs').children)b.setAttribut
  for(const k of KEYS){const v=Math.round(h.t[k]*100);$('g-'+k).value=v;$('o-'+k).textContent=(v>0?'+':v<0?'\u2212':'')+Math.abs(v)}$('undo').disabled=KEYS.every(k=>h.t[k]===h.born[k])}
 function words(){const h=cur();$('start').hidden=!!h;$('lab').hidden=!h;$('back').disabled=!S.prev;$('said').textContent=S.said;
  cells.forEach((e,i)=>{const q=S.heads[i];e.b.setAttribute('aria-pressed',i===S.sel&&!!q);e.b.disabled=!q;e.n.textContent=q?q.name||'No name':'\u00a0'});
- if(h){const n=h.name||'this head';$('kin').textContent='More like '+n;$('who').textContent='Reshape '+n}}
+ if(h){const n=h.name||'this head';$('kin').textContent='More like '+n;$('who').textContent='Reshape '+n;
+ const L=line(h),K=$('kinline'),up=L[L.length-1];K.textContent=up?'Spawn of ':'First of its line';if(up){const b=document.createElement('button');b.textContent=up.name||'the nameless one';b.title='Bring this ancestor back';b.onclick=()=>summon(L.length-1);K.append(b,L.length>1?', '+nth(L.length+1)+' generation':'')}
+ $('numWrap').hidden=!up;$('num').checked=S.num;$('numWrap').lastElementChild.textContent=roman(L.length+1)+' on the plate'}}
+/* Tap an ancestor: it takes the first square, and "Previous 8" still holds the set as it was */
+function summon(i){const L=line(cur()),a=L[i],at=S.heads.findIndex(h=>h.seed===a.seed&&gen(h)===i+1);if(at>=0){S.sel=at;view();return}
+ S.prev={heads:S.heads,sel:S.sel,said:S.said,plan:S.plan};S.heads=[{...a,line:L.slice(0,i)},...S.heads.slice(0,SLOTS-1)];S.sel=0;S.said=(a.name||'The ancestor')+' is back.';view();thumbs()}
 function view(){words();sliders();const h=cur();if(h)$('name').value=h.name;$('note').textContent='';show();keep()}
 for(const k of KEYS)$('g-'+k).addEventListener('input',e=>{const h=cur();if(!h)return;h.t={...h.t,[k]:e.target.value/100};if(S.zero)Core.balance(h.t,k);sliders();show();rethumb();keep()});
 $('undo').onclick=()=>{const h=cur();h.t={...h.born};sliders();show();rethumb();keep()};
@@ -72,7 +81,8 @@ let busy=false;
 async function run(parent){if(busy)return;busy=true;document.body.classList.add('busy');const lock=['fresh','kin','back','plan'];for(const b of lock)$(b).disabled=true;for(const b of $('start').children)b.disabled=true;
  try{const out=await breeder({cmd:'litter',seed:Math.floor(Math.random()*2**31),count:COUNT,base:flat(),plan:S.plan,wild:S.wild/100,lim:S.lim,zero:S.zero,parents:parent?[parent]:null,pinned:parent?[parent]:[],slots:SLOTS-(parent?1:0)},p=>{$('said').textContent='Growing\u2026 '+Math.round(p.done/COUNT*100)+'%'});
   if(S.heads.length)S.prev={heads:S.heads,sel:S.sel,said:S.said,plan:S.plan};
-  S.heads=[...(parent?[parent]:[]),...out.keep.map(h=>({...h,born:{...h.t},name:Names(h.t,h.plan)}))];S.sel=0;S.said=parent?(parent.name||'Your head')+' is first, then seven relatives.':'';
+  let L=[];if(parent){const{line:_,...me}=parent;L=[...line(parent),me]}
+  const taken=L.map(a=>a.name);S.heads=[...(parent?[parent]:[]),...out.keep.map(h=>{const name=(parent&&Names.kin(L[0].name||parent.name,taken))||Names(h.t,h.plan);taken.push(name);return{...h,born:{...h.t},name,line:L}})];S.sel=0;S.said=parent?(parent.name||'Your head')+' is first, then seven of its spawn.':'';
   for(const e of cells)e.c.width=e.c.width;view();thumbs()}
  catch(e){S.said='That did not work ('+e.message+'). Try again.'}
  busy=false;document.body.classList.remove('busy');for(const b of lock)$(b).disabled=false;for(const b of $('start').children)b.disabled=false;words()}
@@ -86,22 +96,22 @@ $('back').onclick=()=>{const now={heads:S.heads,sel:S.sel,said:S.said,plan:S.pla
 /* ---- Controls ---- */
 const mood=v=>v<8?'Clones':v<30?'Mild':v<55?'Odd':v<80?'Wild':'Feral';
 function controls(){$('plan').value=S.plan;$('wild').value=S.wild;$('wildOut').textContent=mood(S.wild);$('lim').value=S.lim;$('limOut').textContent=S.lim+'\u00b0';$('zero').checked=S.zero;$('tall').value=S.H;$('tallOut').textContent=S.H+' mm'}
-$('zero').onchange=e=>{S.zero=e.target.checked;keep()};$('wild').oninput=e=>{S.wild=+e.target.value;controls();keep()};
+$('num').onchange=e=>{S.num=e.target.checked;dress();keep()};$('zero').onchange=e=>{S.zero=e.target.checked;keep()};$('wild').oninput=e=>{S.wild=+e.target.value;controls();keep()};
 $('lim').oninput=e=>{S.lim=+e.target.value;controls();show();keep()};$('lim').onchange=thumbs;$('aid').onchange=paint;
 $('tall').oninput=e=>{S.H=+e.target.value;controls();dress();keep()};
-const setName=n=>{const h=cur();if(!h)return;h.name=n;words();dress();keep()};
+const setName=n=>{const h=cur();if(!h)return;h.name=n;for(const q of S.heads)for(const a of line(q))if(a.seed===h.seed)a.name=n;words();dress();keep()};
 $('name').oninput=e=>setName(Plate.clean(e.target.value));$('name').onblur=()=>{const h=cur();if(h)$('name').value=h.name};
-$('rename').onclick=()=>{const h=cur();if(h){setName(Names(h.t,h.plan));$('name').value=h.name}};
+$('rename').onclick=()=>{const h=cur();if(h){const L=line(h);setName((L.length&&Names.kin(L[0].name,S.heads.map(q=>q.name)))||Names(h.t,h.plan));$('name').value=h.name}};
 const fig=$('fig');fig.addEventListener('pointerdown',e=>{drag=e.clientX;fig.setPointerCapture(e.pointerId)});fig.addEventListener('pointermove',e=>{if(drag===null)return;yaw+=(e.clientX-drag)*.011;drag=e.clientX;paint()});for(const t of['pointerup','pointercancel'])fig.addEventListener(t,()=>drag=null);
 
 /* ---- In and out ---- */
 /* On claude.ai the page must ask for downloads; anywhere else a plain link does it. */
 const plain={save:({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return Promise.resolve()}};
 let dl=window.claude?null:plain;if(window.claude&&claude.use)claude.use('downloads').then(d=>dl=d,()=>{});
-async function build(){const h=cur(),rough=Plate.make(h.name,S.H,mesh,S.lim),m=await carver(order(h,.4/rough.s,240));return Plate.stl(Plate.make(h.name,S.H,m,S.lim),m)}
+async function build(){const h=cur(),rough=Plate.make(plateName(h),S.H,mesh,S.lim),m=await carver(order(h,.4/rough.s,240));return Plate.stl(Plate.make(plateName(h),S.H,m,S.lim),m)}
 window.oddHeads={build,run,get state(){return S}};
 $('save').onclick=async()=>{const h=cur(),b=$('save');if(!h||!mesh)return;if(!dl){$('note').textContent='Downloads are not available in this view. Open the page on claude.ai in a browser.';return}
- b.disabled=true;b.textContent='Carving…';$('note').textContent='';try{const f=await build();await dl.save({filename:(h.name||'odd-head').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+S.H+'mm.stl',data:new Blob([f])});$('note').textContent='Saved.'}
+ b.disabled=true;b.textContent='Carving…';$('note').textContent='';try{const f=await build();await dl.save({filename:(plateName(h)||'odd-head').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+S.H+'mm.stl',data:new Blob([f])});$('note').textContent='Saved.'}
  catch(e){$('note').textContent=e.code==='declined'?'Download cancelled.':'The download did not go through ('+(e.code||e.message)+'). Try again.'}b.disabled=false;b.textContent='Download STL'};
 $('copy').onclick=async()=>{const h=cur();if(!h)return;const x='ODD-HEAD-2 '+JSON.stringify({name:h.name,seed:h.seed,plan:h.plan,t:Object.fromEntries(KEYS.map(k=>[k,+h.t[k].toFixed(3)]))});$('genome').value=x;try{await navigator.clipboard.writeText(x);$('note').textContent='Genome copied.'}catch(e){$('genome').select();$('note').textContent='Copying is blocked here. Copy the selected text by hand.'}};
 $('load').onclick=()=>{try{const x=$('genome').value,o=JSON.parse(x.slice(x.indexOf('{'))),t=flat();if(!o.t)throw 0;for(const k of KEYS)if(Number.isFinite(o.t[k]))t[k]=Math.max(-1,Math.min(1,o.t[k]));

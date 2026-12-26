@@ -6,7 +6,7 @@ const arc=(x,y,rx,ry,a,b)=>{const n=Math.max(3,Math.round(Math.abs(b-a)/24)),o=[
 const G={A:[.72,[[0,0],[.36,1],[.72,0]],[[.14,.34],[.58,.34]]],B:[.6,[[0,.54],[.3,.54],...arc(.33,.27,.27,.27,90,-90),[0,0],[0,1],[.28,1],...arc(.3,.77,.23,.23,90,-90),[.3,.54]]],C:[.68,arc(.36,.5,.36,.5,48,312)],D:[.66,[[0,0],[0,1],[.2,1],...arc(.24,.5,.42,.5,90,-90),[0,0]]],E:[.54,[[.54,1],[0,1],[0,0],[.54,0]],[[0,.52],[.46,.52]]],F:[.52,[[.52,1],[0,1],[0,0]],[[0,.5],[.44,.5]]],G:[.72,[...arc(.36,.5,.36,.5,48,335),[.72,.46],[.42,.46]]],H:[.64,[[0,0],[0,1]],[[.64,0],[.64,1]],[[0,.52],[.64,.52]]],I:[0,[[0,0],[0,1]]],J:[.5,[[.5,1],...arc(.25,.26,.25,.26,0,-160)]],K:[.62,[[0,0],[0,1]],[[.6,1],[0,.4]],[[.22,.62],[.62,0]]],L:[.52,[[0,1],[0,0],[.52,0]]],M:[.84,[[0,0],[0,1],[.42,.3],[.84,1],[.84,0]]],N:[.66,[[0,0],[0,1],[.66,0],[.66,1]]],O:[.74,arc(.37,.5,.37,.5,0,360)],P:[.58,[[0,0],[0,1],[.3,1],...arc(.31,.74,.27,.26,90,-90),[0,.48]]],Q:[.74,arc(.37,.5,.37,.5,0,360),[[.46,.24],[.76,-.06]]],R:[.6,[[0,0],[0,1],[.3,1],...arc(.31,.74,.27,.26,90,-90),[0,.48]],[[.28,.48],[.6,0]]],S:[.6,[...arc(.3,.75,.28,.25,35,250),...arc(.3,.26,.3,.26,75,-145)]],T:[.64,[[0,1],[.64,1]],[[.32,1],[.32,0]]],U:[.64,[[0,1],...arc(.32,.32,.32,.32,180,360),[.64,1]]],V:[.7,[[0,1],[.35,0],[.7,1]]],W:[1,[[0,1],[.24,0],[.5,.72],[.76,0],[1,1]]],X:[.66,[[0,0],[.66,1]],[[0,1],[.66,0]]],Y:[.68,[[0,1],[.34,.48],[.68,1]],[[.34,.48],[.34,0]]],Z:[.62,[[0,1],[.62,1],[0,0],[.62,0]]],
 0:[.64,arc(.32,.5,.32,.5,0,360)],1:[.26,[[0,.78],[.26,1],[.26,0]]],2:[.6,[...arc(.3,.71,.29,.29,165,-35),[0,0],[.6,0]]],3:[.58,[...arc(.27,.76,.25,.24,140,-90),...arc(.27,.26,.31,.26,90,-145)]],4:[.66,[[.5,0],[.5,1],[0,.3],[.66,.3]]],5:[.58,[[.54,1],[.06,1],[.03,.56],...arc(.27,.31,.31,.31,110,-145)]],6:[.6,[[.46,1],...arc(.3,.3,.3,.3,155,-205)]],7:[.58,[[0,1],[.58,1],[.18,0]]],8:[.6,arc(.3,.76,.25,.24,0,360),arc(.3,.26,.3,.26,0,360)],9:[.6,[[.14,0],...arc(.3,.7,.3,.3,-25,335)]],'-':[.36,[[0,.45],[.36,.45]]],"'":[0,[[0,1],[0,.78]]],'.':[0,[[0,0],[0,.01]]],'!':[0,[[0,1],[0,.36]],[[0,0],[0,.01]]],'&':[.7,[[.7,0],[.14,.72],...arc(.32,.8,.19,.2,205,-20),[.06,.36],...arc(.28,.24,.27,.24,160,300),[.68,.4]]]};
 const clean=s=>[...s.toUpperCase().normalize('NFD')].filter(c=>c===' '||G[c]).join('').trim().replace(/ +/g,' ');
-function lines(s){s=clean(s);if(s.length<=9||!s.includes(' '))return s?[s]:[];let b=-1;[...s].forEach((c,i)=>{if(c===' '&&(b<0||Math.abs(i-s.length/2)<Math.abs(b-s.length/2)))b=i});return[s.slice(0,b),s.slice(b+1)]}
+function lines(s){s=clean(s);if(s.length<=(/ [IVXL]+$/.test(s)?14:9)||!s.includes(' '))return s?[s]:[];let b=-1;[...s].forEach((c,i)=>{if(c===' '&&(b<0||Math.abs(i-s.length/2)<Math.abs(b-s.length/2)))b=i});return[s.slice(0,b),s.slice(b+1)]}
 /* m: head mesh, H: finished height in mm. Returns loose triangles plus where the head goes. */
 function make(name,H,m,lim){const L=lines(name),T=[];
 let h=Math.min(16,Math.max(7,H*.105));const longest=Math.max(0,...L.map(l=>l.length));if(longest>10)h=Math.max(6.5,h*10/longest);if(!L.length)h=5;
@@ -46,12 +46,16 @@ const AL=['X','Z','Q','VL','KH','YTH','ZH','TS','XR','OO','V','KT'],AV=['A','E',
 const BAD=/FUC|SHIT|CUNT|NIG|FAG|COCK|TIT|CUM|RAPE|SPIC|KIK|COON|DIC?K|PISS|SLUT|TWAT|WANK|HOMO|NAZI|POES|KAK|KAFF/;
 const V=/[AEIOUY]$/,V0=/^[AEIOUY]/,pick=(R,a)=>a[Math.floor(R()*a.length)];
 const join=(a,b)=>V.test(a)&&V0.test(b)?a.replace(/[AEIOUY]+$/,'')+b:!V.test(a)&&!V0.test(b)?a+'O'+b:a+b;
-return(t,plan,seed)=>{const R=Math.random&&seed===undefined?Math.random:Core.rng(seed);
+/* Children keep the front of the founder's name, or its rhyme: WUMPUS begets WUMPKIN and GRUMPUS */
+const KIN=['KIN','OTH','US','ELLA','LING','IX','ULA','OCK','ERT','ARD','INA','OID','ETTE','AX','BERT','OM','IDE','ORG'];
+const kin=(root,taken=[])=>{const w=root.split(' ').sort((a,b)=>b.length-a.length)[0]||'',m=w.match(/^([^AEIOUY]*)([AEIOUY]+[^AEIOUY' -]{0,2})/),R=Math.random;if(!m||w.length<3)return'';
+ for(let n=0;n<60;n++){let s=R()<.35&&w.length<9?pick(R,ON)+w.slice(m[1].length):m[0]+pick(R,KIN);s=s.replace(/(.)\1\1+/g,'$1$1').replace(/([^AEIOUY'])\1([^AEIOUY])/g,'$1$2').replace(/([AEIOUY])\1?([AEIOUY])(?=[A-Z]{1,3}$)/,(q,a,b)=>a===b?q:a+b);if(s.length>=4&&s.length<=10&&s!==w&&!taken.includes(s)&&!BAD.test(s))return s}return''};
+const name=(t,plan,seed)=>{const R=Math.random&&seed===undefined?Math.random:Core.rng(seed);
  for(let n=0;n<60;n++){let s,u=R(),kind=plan==='Shambler'?(u<.65?'z':'b'):plan==='Star visitor'||plan==='Many-eyes'||plan==='Brainiac'?(u<.6?'a':'b'):u<.4?'b':u<.75?'m':u<.87?'a':'z';
   if(kind==='b'){const top=Object.keys(ROOT).map(k=>[k,Math.abs(t[k])<.25?0:(k==='bulge'||k==='width'||k==='height'||k==='block'||k==='cone'||k==='crest'?Math.max(0,t[k]):t[k])]).filter(a=>a[1]>.25).sort((a,b)=>b[1]-a[1]).slice(0,3);s=join(pick(R,ROOT[top.length?pick(R,top)[0]:pick(R,Object.keys(ROOT))]),pick(R,END))}
   else if(kind==='m')s=pick(R,ON)+pick(R,VO)+pick(R,CO)+pick(R,TA);
   else if(kind==='z')s=pick(R,RO)+pick(R,RE);
   else s=pick(R,AL)+pick(R,AV)+pick(R,AM)+pick(R,AE);
   s=s.replace(/(.)\1\1+/g,'$1$1').replace(/([^AEIOUY'])\1([^AEIOUY])/g,'$1$2');if(s.length>=4&&s.length<=10&&!BAD.test(s))return s}
- return'GLOOPS'}})();
+ return'GLOOPS'};name.kin=kin;return name})();
 if(typeof module!=='undefined')module.exports={Core,Plate,Names};

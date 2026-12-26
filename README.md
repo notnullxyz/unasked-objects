@@ -7,7 +7,7 @@ A Bureau of Empirical Praxis exploration that I had no source input into. Feelin
 
 ## About
 
-**Odd heads** grows busts from 39 genes and 16 skull plans (hammerhead, toad, conehead and so on). Pick a plan, or a mix, and it invents 60 heads and shows the 8 least alike. Reshape one with the gene sliders, or press *More like* to breed relatives of it. The sliders can run zero-sum: every gain is paid for by the other genes.
+**Odd heads** grows busts from 39 genes and 16 skull plans (hammerhead, toad, conehead and so on). Pick a plan, or a mix, and it invents 60 heads and shows the 8 least alike. Reshape one with the gene sliders, or press *More like* to breed relatives of it. Children take after the founder's name, show their lineage, and can wear a generation numeral on the plate. The sliders can run zero-sum: every gain is paid for by the other genes.
 
 Heads are reshaped so they print, not binned for overhangs. Every solid point must rest on flesh below it and nearer the neck, at the overhang limit. The plinth and name are exact solids, separate from the head's grid, so letters stay sharp at any size.
 
