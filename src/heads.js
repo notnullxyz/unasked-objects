@@ -67,6 +67,8 @@ const c=[0,yo,zc];
 const sq=2+Math.max(0,t.block)*4;
 ell(c,[W,D,H],1,1,sq);
 {const j=t.jaw,w=W*(.6+.36*j),h=H*(.4+.12*j);if(j>-.9)ell([0,yo+D*.22,zc-H*.52],[Math.max(4,w),D*(.66+.16*j),h],5,1,2+Math.max(0,j+t.block)*1.6)}
+/* Slice the lid off before the crest and lobes go on, or it would slice those too */
+if(t.cone<-.05){P.push({t:2,op:2,k:3,h:zc+H*(1+.62*t.cone),c,R:1e3})}
 if(t.cone>.05)cap([0,yo,zc+H*.35],[0,yo-t.cone*5,zc+H*(.9+1.05*t.cone)],Math.min(W,D)*.66,mix(6,2.2,t.cone),6);
 if(t.crest>.05)cap([0,yo-D*.15,zc+H*.2],[0,yo-D*(.5+1.25*t.crest),zc+H*(.5+.75*t.crest)],Math.min(W,H)*.74,mix(8,3.5,t.crest),6);
 if(t.lobes>.05){const l=t.lobes;for(const s of[-1,1]){ell([s*W*.46,yo+D*.12,zc+H*.5],[W*(.42+.2*l),D*(.5+.14*l),H*(.42+.2*l)],1.6);if(l>.45)ell([s*W*.44,yo-D*.55,zc+H*.42],[W*(.36+.2*l),D*(.4+.14*l),H*(.38+.18*l)],1.6)}}
@@ -76,7 +78,6 @@ if(t.gaunt<-.05)for(const s of[-1,1]){const r=W*(.2-.26*t.gaunt);ell([s*W*.55,yo
 if(t.muzzle>.05){const m=t.muzzle;cap([0,yo+D*.3,zc-H*.28],[0,yo+D*(.85+.95*m),zc-H*.42],Math.min(W,H)*.62,Math.min(W,H)*mix(.5,.4,m),5)}
 if(t.chin>.05){const s=t.chin;cap([0,yo+D*.45,zc-H*.62],[0,yo+D*.7+7*s,zc-H*.82-3*s],5,2.5+3*s,4)}
 cap([0,0,-4],[0,0,Math.max(4,zc-H*.15)],nr*1.06,nr*.9,5);P[P.length-1].raw=1;
-if(t.cone<-.05){P.push({t:2,op:2,k:3,h:zc+H*(1+.62*t.cone),c,R:1e3})}
 const nSkull=P.length;
 
 /* Eyes first need a height; the hammer carries them outwards. */
