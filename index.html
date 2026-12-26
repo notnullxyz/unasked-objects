@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Odd heads</title>
-<meta name="claude:search" content="A generator of printable mutant, alien and zombie busts. Breed a litter of 16 different heads, evolve favourites, or sculpt one with 39 gene sliders under a zero-sum budget. Each head gets a generated name on a raised name plate and downloads as an STL that needs no supports. Orange 3D renders beside a grid of small heads and panels of sliders.">
+<meta name="claude:search" content="A generator of printable mutant, alien and zombie busts. Pick one of 16 skull plans or a mix, get eight heads, then reshape one with 39 gene sliders, breed relatives of it, name it and download an STL that needs no supports. Orange 3D render beside a small grid of heads and tabbed sliders.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -22,74 +22,77 @@ input[type=text]{font-size:16px;letter-spacing:.04em}
 button{cursor:pointer}button:hover{border-color:var(--mute)}button:disabled{opacity:.5;cursor:default}
 .go{background:var(--act);border-color:var(--act);color:var(--onact)}
 :focus-visible{outline:2px solid var(--pla);outline-offset:2px}
+.start{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.start button{text-align:start;padding:14px 16px;min-height:76px;line-height:1.35}
+.start b{display:block;font:700 19px "IBM Plex Sans Condensed",Inter,sans-serif}
+.start span{font-weight:400;font-size:14px;color:var(--mute)}
+.start .go{grid-column:1/-1}.start .go span{color:inherit}
 .lab{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
 .view{position:sticky;top:12px}
-.fig{position:relative;height:min(52vh,480px);background:var(--plate);border-radius:12px;touch-action:pan-y;cursor:grab;overflow:hidden}
+.fig{position:relative;height:min(56vh,520px);background:var(--plate);border-radius:12px;touch-action:pan-y;cursor:grab;overflow:hidden}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.row>label:first-child{flex:0 0 92px;font-size:15px;color:var(--mute)}
+.row>label:first-child{flex:0 0 60px;font-size:15px;color:var(--mute)}
 .row input[type=text],.row input[type=range]{flex:1 1 120px}
 output{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 input[type=range]{accent-color:var(--pla);height:28px;margin:0;width:100%}
-input[type=checkbox]{accent-color:var(--pla);width:18px;height:18px;margin:0}
+input[type=checkbox]{accent-color:var(--pla);width:18px;height:18px;margin:0;flex:none}
 .facts{color:var(--mute);font-size:15px;margin:12px 0 0}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.dials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;margin:12px 0}
-.dial{display:grid;grid-template-columns:auto minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:15px;color:var(--mute)}
-.dial output{color:var(--ink);text-align:right}
-.tally{font-size:15px;color:var(--mute);margin:0 0 12px;min-height:1.5em}.tally b{color:var(--ink);font-weight:500}
-.cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.cell{position:relative;background:var(--plate);border-radius:10px;border:2px solid transparent}
-.cell.sel{border-color:var(--pla)}
-.cell>.pick{display:block;width:100%;padding:0 4px 8px;border:0;background:none;font-size:13px;overflow:hidden}
-.cell canvas{display:block;width:100%;aspect-ratio:1/1.05}
-.cell span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pin{position:absolute;top:0;right:0;width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute)}
-.pin svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;vertical-align:middle}.pin[aria-pressed=true]{color:var(--pla)}.pin[aria-pressed=true] svg{fill:currentColor}
-.genes{margin-top:32px}.genes h2{font-size:28px}
-.genes>p{color:var(--mute);margin:8px 0 12px;max-width:66ch}
-.groups{columns:2;column-gap:28px;margin-top:8px}
-.groups section{break-inside:avoid;padding:14px 0 6px}
-.groups h3{font-size:19px;margin-bottom:6px}
-.gene{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr) 2.8em;gap:10px;align-items:center;font-size:14px;min-height:32px}
+.cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.cells button{padding:0 4px 8px;border:2px solid transparent;border-radius:10px;font-size:14px;overflow:hidden}
+.cells button[aria-pressed=true]{border-color:var(--pla)}
+.cells canvas{display:block;width:100%;aspect-ratio:1/1.05}
+.cells span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.busy .cells{opacity:.45}
+h2{font-size:26px;margin-top:32px;overflow-wrap:anywhere}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
+.tabs button{padding:0 12px}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.genes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px}
+.gene{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 2.8em;gap:10px;align-items:center;font-size:15px;min-height:38px}
 .gene output{text-align:right}
-.chk{display:flex;gap:8px;align-items:center;min-height:44px}
-textarea{width:100%;font:13px/1.4 ui-monospace,monospace;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--plate);color:var(--ink);padding:8px}
-@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}.view{display:contents}.fig{position:sticky;top:0;z-index:2;height:38vh}.lab{gap:16px}}
-@media(max-width:560px){.groups{columns:1}.dials{grid-template-columns:minmax(0,1fr)}.cell>.pick{font-size:13px}.cells{gap:4px}.cells{grid-template-columns:repeat(2,minmax(0,1fr))}}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:4px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;font-size:15px}
+summary::before{content:"+";width:1.2em;color:var(--mute)}details[open]>summary::before{content:"\2212"}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+textarea{width:100%;font:16px/1.4 ui-monospace,monospace;margin:8px 0;border:1px solid var(--line);border-radius:8px;background:var(--plate);color:var(--ink);padding:8px}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr);gap:16px}.view{display:contents}.fig{position:sticky;top:0;z-index:2;height:38vh}.view>.controls{order:3}}
+@media(max-width:620px){.genes{grid-template-columns:minmax(0,1fr)}.start{grid-template-columns:repeat(2,minmax(0,1fr))}.cells{gap:4px}.cells button{font-size:13px;padding-inline:2px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header><h1>Odd heads</h1>
-<p>Breed a litter of mutants, evolve the ones you like, or sculpt your own with the genes. Every head is reshaped as it grows so that it prints without supports.</p></header>
-<main class="lab">
+<p id="lead">Pick a skull plan and grow eight heads from it. Choose one, reshape it, name it and print it. Every head is shaped to print without supports.</p></header>
+
+<div class="start" id="start"></div>
+
+<main class="lab" id="lab" hidden>
 <div class="view">
- <div class="fig" id="fig"><canvas id="big" role="img" aria-label="Rotating render of the selected head. Drag to turn it."></canvas>
-</div>
- <div>
- <div class="row"><label for="name">Name plate</label><input type="text" id="name" maxlength="24" autocomplete="off" spellcheck="false"><button id="rename">New name</button></div>
- <div class="row"><label for="tall">Print height</label><input type="range" id="tall" min="50" max="200" step="1"><output id="tallOut"></output></div>
- <p class="facts" id="facts"></p>
- <label class="chk"><input type="checkbox" id="aid"> Show flesh added for printing in blue</label>
- <div class="row"><button class="go" id="save">Download STL</button><button id="copy">Copy genome</button><button id="paste">Paste genome</button></div>
- <div id="genomeBox" hidden><textarea id="genome" rows="4" aria-label="Genome text"></textarea><button id="load">Grow this genome</button></div>
+ <div class="fig" id="fig"><canvas id="big" role="img" aria-label="Render of the selected head. Drag to turn it."></canvas></div>
+ <div class="controls">
+ <div class="row"><label for="name">Name</label><input type="text" id="name" maxlength="24" autocomplete="off" spellcheck="false"><button id="rename">New name</button></div>
+ <div class="row"><label for="tall">Height</label><input type="range" id="tall" min="50" max="200" step="1"><output id="tallOut"></output></div>
+ <div class="row"><button class="go" id="save">Download STL</button><span class="facts" id="facts" style="margin:0"></span></div>
  <p class="facts" id="note" role="status"></p>
  </div>
 </div>
 <div>
- <div class="bar"><button class="go" id="breed">Breed 150</button><button id="evolve">Evolve 150</button><button id="reset">Start over</button>
- <select id="plan" aria-label="Skull plan"><option value="">Mixed skull plans</option></select></div>
- <div class="dials">
- <label class="dial">Wildness <input type="range" id="wild" min="0" max="100"><output id="wildOut"></output></label>
- <label class="dial">Overhang limit <input type="range" id="lim" min="35" max="60"><output id="limOut"></output></label></div>
- <p class="tally" id="tally"></p>
+ <div class="bar"><select id="plan" aria-label="Skull plan"></select><button id="fresh">8 new heads</button><button id="back">Previous 8</button></div>
  <div class="cells" id="cells"></div>
- <section class="genes"><h2>Genes</h2>
- <p>The sliders show the head on view. Move one and you get your own copy to sculpt, which then becomes the ancestor of the next litter.</p>
- <div class="bar"><button id="ancestor">Breed from this head</button><button id="level">Level all genes</button><label class="chk"><input type="checkbox" id="zero"> Zero-sum: every gain is paid for by the other genes</label></div>
- <p class="tally" id="from" style="margin:8px 0 0"></p>
- <div class="groups" id="groups"></div></section>
+ <div class="bar"><button class="go" id="kin"></button><span class="facts" id="said" role="status" style="margin:0"></span></div>
+ <h2 id="who"></h2>
+ <div class="tabs" id="tabs" role="tablist" aria-label="Gene groups"></div>
+ <div class="genes" id="genes" role="tabpanel"></div>
+ <div class="row"><button id="undo">Undo my changes</button></div>
+ <details id="more"><summary>Settings</summary>
+  <label class="gene">Wildness <input type="range" id="wild" min="0" max="100"><output id="wildOut"></output></label>
+  <label class="gene">Overhang limit <input type="range" id="lim" min="35" max="60"><output id="limOut"></output></label>
+  <label class="chk"><input type="checkbox" id="zero"> Zero-sum genes: raising one lowers all the others a little</label>
+  <label class="chk"><input type="checkbox" id="aid"> Show in blue what was added so it prints</label></details>
+ <details id="dna"><summary>Save or load a genome</summary>
+  <div class="bar"><button id="copy">Copy genome</button><button id="load">Load the genome below</button></div>
+  <textarea id="genome" rows="3" aria-label="Genome text" placeholder="Paste a genome here"></textarea></details>
 </div>
 </main>
 </div>

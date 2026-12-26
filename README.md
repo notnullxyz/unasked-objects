@@ -7,7 +7,7 @@ A Bureau of Empirical Praxis exploration that I had no source input into. Feelin
 
 ## About
 
-**Odd heads** grows busts from 39 genes and 16 skull plans (hammerhead, toad, conehead and so on). Each litter invents 150 and keeps the 16 least alike. *Evolve* breeds from the ones you star. The gene sliders sculpt a head live, under an optional zero-sum rule: every gain is paid for by the other genes.
+**Odd heads** grows busts from 39 genes and 16 skull plans (hammerhead, toad, conehead and so on). Pick a plan, or a mix, and it invents 60 heads and shows the 8 least alike. Reshape one with the gene sliders, or press *More like* to breed relatives of it. The sliders can run zero-sum: every gain is paid for by the other genes.
 
 Heads are reshaped so they print, not binned for overhangs. Every solid point must rest on flesh below it and nearer the neck, at the overhang limit. The plinth and name are exact solids, separate from the head's grid, so letters stay sharp at any size.
 
@@ -39,6 +39,7 @@ Every push to `main` runs `tools/stats.js` as a smoke test, then deploys to GitH
 - **v1 (done):** genome to STL. Surface nets over the same SDF, re-gridded until watertight, clipped flat at z = 0
 - **v1.1 / v1.2 (done):** weirdness dial, anatomy pass, engraved name plates, print height
 - **v2 (done):** busts only, 39 genes, skull plans, reshaping for print, raised name plates, generated names. Older UAO-HEAD-1 genomes do not load
+- **v2.1 (done):** starts empty, eight heads at a time, sliders in tabs, smoother meshes
 - **v2.x:** whole creatures from stick skeletons, plus orientation search
 - **v3:** strand route, with toolpaths written directly as G-code
 - **v4:** print, grade on the bench, feed results back
