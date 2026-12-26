@@ -1,17 +1,19 @@
 # Unasked-for objects
 
-Generators that invent single-nozzle FDM prints nobody asked for. They make designs at random, bin anything the printer can't make without supports, and keep the strangest survivor of each kind.
+Generators that invent single-nozzle FDM prints nobody asked for, and you shouldn't even be here.
+These gennies make designs at random, bin anything the printer can't make without supports, and keep the strangest(or strongest) survivor of each kind.
 
-A Bureau of Empirical Praxis exploration.
+A Bureau of Empirical Praxis exploration that I had no source input into. Feeling out the SLOP bucket a bit, since I am not very well versed in the gene world.
 
-## What's here
+## About
 
 | Breeder | Genome | Printability check |
 |---|---|---|
 | Odd heads | 31 numbers: head shape, 1–4 eyes, horns, snout, ears, mouth, brow, jaw, blend, asymmetry | Surface sampled; at most 1.5% may lean past the overhang limit |
 | Twisted vases | 7 numbers: lobes, lobe depth, twist, bulge, radius, height | Worst layer-to-layer wall angle must stay within the limit |
 
-Both use **MAP-Elites**, a quality-diversity search. Survivors are sorted into a 4 × 4 grid by kind, and each cell keeps only its weirdest printable design. *Evolve* breeds mutants from the keepers.
+Both use **MAP-Elites**, a quality-diversity search.
+Survivors are sorted into a 4 × 4 grid by kind, and each cell keeps only its weirdest printable design. *Evolve* breeds mutants from the keepers. Not sure yet which way to go here...
 
 ## Layout
 
@@ -51,3 +53,5 @@ GPL-3.0. See `LICENSE`.
 ## Caveats
 
 The overhang rules are geometric only. They don't model cooling, bridging or the effects of the nozzle, and the 1.5% allowance hasn't been tested against real prints yet.
+Once I have proven a few tests, I can advise sloppy mcslopface to amend a few things I have in mind already.
+
